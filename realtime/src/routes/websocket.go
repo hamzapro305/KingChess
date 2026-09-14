@@ -9,16 +9,33 @@ import (
 )
 
 func webSocketRoute(app *fiber.App) {
-	app.Get("/ws", websocket.New(func(c *websocket.Conn) {
+	app.Use("/ws", func(c *fiber.Ctx) error {
+		if !websocket.IsWebSocketUpgrade(c) {
+			return fiber.ErrUpgradeRequired
+		}
+
 		token := c.Query("token")
-		userID, _, err := services.VerifySocketToken(token)
+		userID, email, err := services.VerifySocketToken(token)
 		if err != nil {
-			_ = c.WriteMessage(websocket.TextMessage, []byte(`{"type":"error","message":"Unauthorized"}`))
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+				"error": "unauthorized",
+			})
+		}
+
+		c.Locals("userID", userID)
+		c.Locals("userEmail", email)
+		return c.Next()
+	})
+
+	app.Get("/ws", websocket.New(func(c *websocket.Conn) {
+		userID, _ := c.Locals("userID").(string)
+		if userID == "" {
 			_ = c.Close()
 			return
 		}
 
-		services.SocketHubService.AddConnection(userID, c)
+		email, _ := c.Locals("userEmail").(string)
+		services.SocketHubService.AddConnection(userID, email, c)
 		log.Println("Socket connected for user:", userID)
 
 		defer func() {

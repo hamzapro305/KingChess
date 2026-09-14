@@ -27,7 +27,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
     const body = (await response.json().catch(() => null)) as
         | T
-        | { message?: string }
+        | { message?: string | string[] }
         | null;
 
     if (!response.ok) {
@@ -36,7 +36,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         const message =
             errorBody && "message" in errorBody && typeof errorBody.message === "string"
                 ? errorBody.message
-                : "The request could not be completed";
+                : errorBody && "message" in errorBody && Array.isArray(errorBody.message)
+                    ? errorBody.message.filter((message): message is string => typeof message === "string").join(". ") || "The request could not be completed"
+                    : "The request could not be completed";
         throw new Error(message);
     }
 

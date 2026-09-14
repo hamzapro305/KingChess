@@ -8,8 +8,9 @@ import (
 )
 
 type UserConnection struct {
-	Conn *websocket.Conn
-	Mu   *sync.Mutex
+	Conn  *websocket.Conn
+	Mu    *sync.Mutex
+	Email string
 }
 
 type SocketEvent struct {
@@ -26,4 +27,5 @@ type SocketHub struct {
 	redis   *redis.Client
 	channel string
 	id      string
+	lobby   *Lobby
 }

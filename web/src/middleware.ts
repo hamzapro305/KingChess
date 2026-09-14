@@ -9,7 +9,10 @@ export async function middleware(request: NextRequest) {
 
     if (!token) {
         const loginUrl = new URL("/login", request.url);
-        loginUrl.searchParams.set("callbackUrl", request.nextUrl.pathname);
+        const callbackPath = request.nextUrl.search
+            ? `${request.nextUrl.pathname}${request.nextUrl.search}`
+            : request.nextUrl.pathname;
+        loginUrl.searchParams.set("callbackUrl", callbackPath);
         return NextResponse.redirect(loginUrl);
     }
 
@@ -17,5 +20,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-    matcher: ["/"],
+    matcher: ["/game", "/play", "/profile"],
 };

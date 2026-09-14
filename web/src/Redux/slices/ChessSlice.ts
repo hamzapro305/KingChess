@@ -3,19 +3,31 @@ import { Chess, Square } from "chess.js";
 
 const SIZE = 500;
 
-type init = {
+type OnlineGame = {
+    gameId: string;
+    myColor: "white" | "black";
+    opponentId: string;
+    opponentName: string;
+    result: string | null;
+    drawOffer: "none" | "sent" | "received";
+};
+
+type ChessState = {
     instance: Chess;
     selected: Square | null;
     boardSize: number;
     squareSize: number;
     isPlayerWhite: boolean;
+    online: OnlineGame | null;
 };
-const initialState: init = {
+
+const initialState: ChessState = {
     instance: new Chess(),
     selected: null,
     boardSize: SIZE,
     squareSize: SIZE / 8,
     isPlayerWhite: false,
+    online: null,
 };
 
 const Slice = createSlice({
@@ -39,10 +51,25 @@ const Slice = createSlice({
         resetGame: (state) => {
             state.instance = new Chess();
             state.selected = null;
-        }
+            state.online = null;
+        },
+        setOnlineGame: (state, action: PayloadAction<OnlineGame | null>) => {
+            state.online = action.payload;
+        },
+        setGameResult: (state, action: PayloadAction<string>) => {
+            if (state.online) {
+                state.online.result = action.payload;
+            }
+        },
+        setDrawOffer: (state, action: PayloadAction<"none" | "sent" | "received">) => {
+            if (state.online) {
+                state.online.drawOffer = action.payload;
+            }
+        },
     },
 });
 
 export const CHESS_ACTIONS = Slice.actions;
+export type { OnlineGame };
 
 export default Slice.reducer;

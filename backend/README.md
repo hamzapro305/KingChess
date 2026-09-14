@@ -1,3 +1,13 @@
+## Registration database migration
+
+If registration reports "User already exists" for a new email, an older database may still have a non-sparse unique username index. From `backend`, run:
+
+```bash
+npm run migrate:username-index
+```
+
+This replaces only the username index, preserves accounts, and allows multiple accounts without usernames while keeping supplied usernames unique. It is safe to rerun.
+
 <p align="center">
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
 </p>

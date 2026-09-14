@@ -1,1 +1,134 @@
 @import "tailwindcss";
+
+@theme {
+  /* ── Landing Page Colors (Material Design tokens) ── */
+  --color-outline-variant: #4d4635;
+  --color-on-primary: #3c2f00;
+  --color-background: #111317;
+  --color-on-primary-container: #554300;
+  --color-tertiary: #ffbfba;
+  --color-surface-container-high: #282a2d;
+  --color-primary: #f2ca50;
+  --color-secondary: #4edea3;
+  --color-tertiary-fixed: #ffdad7;
+  --color-surface: #111317;
+  --color-on-tertiary-fixed-variant: #930013;
+  --color-surface-tint: #e9c349;
+  --color-secondary-fixed-dim: #4edea3;
+  --color-surface-container-highest: #333538;
+  --color-surface-container: #1e2023;
+  --color-primary-fixed-dim: #e9c349;
+  --color-on-secondary-container: #00311f;
+  --color-on-secondary: #003824;
+  --color-on-tertiary-container: #900013;
+  --color-surface-variant: #333538;
+  --color-on-primary-fixed: #241a00;
+  --color-secondary-container: #00a572;
+  --color-inverse-on-surface: #2f3034;
+  --color-tertiary-container: #ff968f;
+  --color-on-error-container: #ffdad6;
+  --color-primary-container: #d4af37;
+  --color-on-secondary-fixed-variant: #005236;
+  --color-on-surface-variant: #d0c5af;
+  --color-on-surface: #e2e2e6;
+  --color-surface-dim: #111317;
+  --color-on-background: #e2e2e6;
+  --color-outline: #99907c;
+  --color-error: #ffb4ab;
+  --color-secondary-fixed: #6ffbbe;
+  --color-surface-bright: #37393d;
+  --color-on-tertiary: #68000a;
+  --color-inverse-primary: #735c00;
+  --color-on-primary-fixed-variant: #574500;
+  --color-on-secondary-fixed: #002113;
+  --color-primary-fixed: #ffe088;
+  --color-error-container: #93000a;
+  --color-surface-container-low: #1a1c1f;
+  --color-on-tertiary-fixed: #410004;
+  --color-tertiary-fixed-dim: #ffb3ad;
+  --color-surface-container-lowest: #0c0e11;
+  --color-on-error: #690005;
+  --color-inverse-surface: #e2e2e6;
+
+  /* ── Spacing ── */
+  --spacing-space-xs: 0.25rem;
+  --spacing-space-sm: 0.5rem;
+  --spacing-space-md: 1rem;
+  --spacing-space-lg: 1.5rem;
+  --spacing-space-xl: 2.5rem;
+  --spacing-margin: 2rem;
+  --spacing-margin-mobile: 1rem;
+  --spacing-gutter: 1.5rem;
+  --spacing-gutter-mobile: 0.75rem;
+
+  /* ── Font Families ── */
+  --font-body-lg: "Hanken Grotesk", sans-serif;
+  --font-body-md: "Hanken Grotesk", sans-serif;
+  --font-body-sm: "Hanken Grotesk", sans-serif;
+  --font-title-md: "Hanken Grotesk", sans-serif;
+  --font-title-lg: "Space Grotesk", sans-serif;
+  --font-headline-xl: "Space Grotesk", sans-serif;
+  --font-headline-lg: "Space Grotesk", sans-serif;
+  --font-headline-md: "Space Grotesk", sans-serif;
+  --font-headline-lg-mobile: "Space Grotesk", sans-serif;
+  --font-headline-xl-mobile: "Space Grotesk", sans-serif;
+  --font-label-sm: "JetBrains Mono", monospace;
+  --font-label-md: "JetBrains Mono", monospace;
+  --font-notation-display: "JetBrains Mono", monospace;
+  --font-clock-display: "JetBrains Mono", monospace;
+
+  /* ── Font Sizes ── */
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 26px;
+  --text-body-lg--letter-spacing: 0em;
+
+  --text-body-sm: 12px;
+  --text-body-sm--line-height: 18px;
+  --text-body-sm--letter-spacing: 0.01em;
+
+  --text-body-md: 14px;
+  --text-body-md--line-height: 22px;
+
+  --text-headline-xl: 44px;
+  --text-headline-xl--line-height: 52px;
+  --text-headline-xl--letter-spacing: -0.03em;
+
+  --text-headline-lg: 32px;
+  --text-headline-lg--line-height: 40px;
+  --text-headline-lg--letter-spacing: -0.02em;
+
+  --text-headline-lg-mobile: 26px;
+  --text-headline-lg-mobile--line-height: 34px;
+  --text-headline-lg-mobile--letter-spacing: -0.01em;
+
+  --text-headline-md: 24px;
+  --text-headline-md--line-height: 32px;
+  --text-headline-md--letter-spacing: -0.01em;
+
+  --text-headline-xl-mobile: 32px;
+  --text-headline-xl-mobile--line-height: 40px;
+  --text-headline-xl-mobile--letter-spacing: -0.02em;
+
+  --text-title-lg: 20px;
+  --text-title-lg--line-height: 28px;
+
+  --text-title-md: 16px;
+  --text-title-md--line-height: 24px;
+  --text-title-md--letter-spacing: 0.01em;
+
+  --text-label-sm: 10px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.08em;
+
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--letter-spacing: 0.05em;
+
+  --text-notation-display: 15px;
+  --text-notation-display--line-height: 22px;
+  --text-notation-display--letter-spacing: 0.02em;
+
+  --text-clock-display: 36px;
+  --text-clock-display--line-height: 40px;
+  --text-clock-display--letter-spacing: -0.02em;
+}

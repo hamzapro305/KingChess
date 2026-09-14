@@ -12,6 +12,7 @@ import {
     ChessRulesHelper,
     SquareT,
 } from "@/utils/Chess/Functions";
+import { emitMoveMade } from "@/lib/moveEmitter";
 
 type PieceImageProps = {
     boardSize: number;
@@ -28,7 +29,13 @@ const PieceImageComp: FC<PieceImageProps> = ({
         instance,
         squareSize,
         isPlayerWhite,
+        online,
     } = useAppSelector((s) => s.Chess);
+
+    const isMyTurn = online
+        ? (instance.turn() === "w" && online.myColor === "white") ||
+          (instance.turn() === "b" && online.myColor === "black")
+        : true;
 
     const { loc } = Sq;
 
@@ -74,10 +81,7 @@ const PieceImageComp: FC<PieceImageProps> = ({
                 return;
             }
 
-            /*
-             * Don't allow dragging opponent's piece.
-             */
-            if (item.color !== instance.turn()) {
+            if (item.color !== instance.turn() || !isMyTurn || online?.result) {
                 return;
             }
 
@@ -91,10 +95,7 @@ const PieceImageComp: FC<PieceImageProps> = ({
             event
         }) => {
             if (event.buttons == 2) return;
-            /*
-             * Safety check.
-             */
-            if (item.color !== instance.turn()) {
+            if (item.color !== instance.turn() || !isMyTurn || online?.result) {
                 return;
             }
 
@@ -122,10 +123,7 @@ const PieceImageComp: FC<PieceImageProps> = ({
                 resetPosition();
                 return;
             }
-            /*
-             * Safety check.
-             */
-            if (item.color !== instance.turn()) {
+            if (item.color !== instance.turn() || !isMyTurn || online?.result) {
                 resetPosition();
 
                 dispatch(
@@ -193,15 +191,12 @@ const PieceImageComp: FC<PieceImageProps> = ({
                     to: square.loc,
                 });
 
-                /*
-                 * Update Redux with the new board state.
-                 */
+                const fen = instance.fen();
                 dispatch(
-                    CHESS_ACTIONS.initChess(
-                        instance.fen()
-                    )
+                    CHESS_ACTIONS.initChess(fen)
                 );
                 dispatch(ARROW_ACTIONS.clearArrows());
+                if (online) emitMoveMade(loc, square.loc, fen);
             }
 
             /*

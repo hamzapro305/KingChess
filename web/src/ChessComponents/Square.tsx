@@ -9,15 +9,21 @@ import React, { FC, useState } from "react";
 import { useDispatch } from "react-redux";
 import { ChessRulesHelper, SquareT } from "@/utils/Chess/Functions";
 import { ThreeEvent } from "@react-three/fiber";
+import { emitMoveMade } from "@/lib/moveEmitter";
 
 type Props = {
     Sq: SquareT;
 };
 const Square: FC<Props> = ({ Sq }) => {
     const { isWhite, loc, pos } = Sq;
-    const { selected, instance, squareSize } = useAppSelector((s) => s.Chess);
+    const { selected, instance, squareSize, online } = useAppSelector((s) => s.Chess);
     const [Hover, setHover] = useState(false);
     const dispatch = useDispatch();
+
+    const isMyTurn = online
+        ? (instance.turn() === "w" && online.myColor === "white") ||
+          (instance.turn() === "b" && online.myColor === "black")
+        : true;
 
     const item = instance.get(loc);
 
@@ -39,13 +45,19 @@ const Square: FC<Props> = ({ Sq }) => {
 
     const onClick = (event: ThreeEvent<PointerEvent>) => {
         if (event.button !== 0) return;
+        if (online?.result) return;
 
         if (selected && ChessRulesHelper.isLegalMove(selected, instance, loc)) {
-            instance.move({ from: selected, to: loc });
-            dispatch(CHESS_ACTIONS.initChess(instance.fen()));
+            if (!isMyTurn) return;
+            const from = selected;
+            instance.move({ from, to: loc });
+            const fen = instance.fen();
+            dispatch(CHESS_ACTIONS.initChess(fen));
             dispatch(CHESS_ACTIONS.setSelected(null));
             dispatch(ARROW_ACTIONS.clearArrows());
+            if (online) emitMoveMade(from, loc, fen);
         } else if (item && item?.color == instance.turn()) {
+            if (!isMyTurn) return;
             dispatch(CHESS_ACTIONS.setSelected(loc));
         } else if (item && item?.color != instance.turn()) {
             dispatch(CHESS_ACTIONS.setSelected(null));

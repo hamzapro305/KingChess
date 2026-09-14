@@ -1,16 +1,21 @@
-import React from "react";
+"use client";
 
-const HeaderNavItem = ({ content, href, active }: { content: string; href: string; active?: boolean }) => {
+import React, { useState, useRef, useEffect } from "react";
+import { useSession, signOut } from "next-auth/react";
+import { usePathname } from "next/navigation";
+
+const HeaderNavItem = ({ content, href, active, icon }: { content: string; href: string; active?: boolean; icon?: string }) => {
     return (
         <li className="list-none">
             <a
                 href={href}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+                className={`flex items-center gap-space-xs px-4 py-2 rounded-lg font-title-md text-title-md font-medium transition-all duration-200 ${
                     active
-                        ? "text-emerald-400 bg-emerald-500/10 border border-emerald-500/25"
-                        : "text-slate-300 hover:text-white hover:bg-slate-800/50"
+                        ? "text-primary bg-primary/10 border border-primary/25"
+                        : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50"
                 }`}
             >
+                {icon && <span className="material-symbols-outlined text-[18px]">{icon}</span>}
                 {content}
             </a>
         </li>
@@ -18,32 +23,94 @@ const HeaderNavItem = ({ content, href, active }: { content: string; href: strin
 };
 
 const Header = () => {
+    const { data: session } = useSession();
+    const pathname = usePathname();
+    const [profileOpen, setProfileOpen] = useState(false);
+    const dropdownRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const handleClickOutside = (e: MouseEvent) => {
+            if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+                setProfileOpen(false);
+            }
+        };
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+    }, []);
+
+    const userEmail = session?.user?.email ?? "";
+    const userInitial = userEmail.charAt(0).toUpperCase() || "?";
+
     return (
-        <header className="w-full bg-slate-900/80 backdrop-blur-md border-b border-slate-850 px-6 py-4 flex justify-between items-center sticky top-0 z-50">
-            <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-                    <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                        className="w-6 h-6 text-slate-950"
-                    >
-                        <path d="M19.5 21a3 3 0 0 0 3-3v-4.5a3 3 0 0 0-3-3h-1.5V9a3 3 0 0 0-3-3h-1.5V4.5a3 3 0 0 0-3-3h-1.5a3 3 0 0 0-3 3V6H6a3 3 0 0 0-3 3v1.5H1.5a3 3 0 0 0-3 3V18a3 3 0 0 0 3 3h18ZM6 9h1.5v1.5H6V9Zm6-3h1.5v1.5H12V6Zm-3 7.5h1.5V15H9v-1.5Zm6 0h1.5V15H15v-1.5Z" />
-                    </svg>
+        <header className="w-full bg-surface-container-lowest/80 backdrop-blur-md border-b border-outline-variant/20 px-6 py-4 flex justify-between items-center sticky top-0 z-50">
+            <a href="/" className="flex items-center gap-3 no-underline">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-primary-fixed flex items-center justify-center shadow-lg shadow-primary/20">
+                    <span className="material-symbols-outlined text-[24px] text-on-primary">trophy</span>
                 </div>
                 <div>
-                    <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-1.5">
-                        Chess<span className="text-emerald-400 font-extrabold">Node</span>
+                    <h1 className="font-headline-lg text-headline-lg text-on-surface font-bold tracking-tight flex items-center gap-1.5 text-xl leading-none">
+                        GRAND<span className="text-primary font-extrabold">MASTER</span>
                     </h1>
-                    <p className="text-[10px] text-slate-400 font-medium tracking-wider uppercase">Interactive 3D Engine</p>
+                    <p className="font-label-sm text-label-sm text-outline uppercase tracking-widest text-[10px]">Championship Chess</p>
                 </div>
-            </div>
-            <nav>
+            </a>
+
+            <nav className="flex items-center gap-4">
                 <ul className="flex items-center gap-2 m-0 p-0">
-                    <HeaderNavItem content="Play vs Engine" href="#" active={true} />
-                    <HeaderNavItem content="Puzzles" href="#" />
-                    <HeaderNavItem content="Leaderboard" href="#" />
+                    <HeaderNavItem content="Play" href="/play" active={pathname === "/play"} icon="sports_esports" />
+                    <HeaderNavItem content="Board" href="/game" active={pathname === "/game"} icon="grid_view" />
                 </ul>
+
+                {session?.user && (
+                    <div className="relative" ref={dropdownRef}>
+                        <button
+                            onClick={() => setProfileOpen(!profileOpen)}
+                            className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-surface-container-high/50 transition-all duration-200 cursor-pointer"
+                        >
+                            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-primary to-primary-fixed flex items-center justify-center text-sm font-bold text-on-primary">
+                                {userInitial}
+                            </div>
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={`w-4 h-4 text-outline transition-transform duration-200 ${profileOpen ? "rotate-180" : ""}`}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                            </svg>
+                        </button>
+
+                        {profileOpen && (
+                            <div className="absolute right-0 mt-2 w-64 bg-surface-container-low border border-outline-variant/30 rounded-xl shadow-2xl shadow-black/40 overflow-hidden">
+                                <div className="px-4 py-4 border-b border-outline-variant/20">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-primary to-primary-fixed flex items-center justify-center text-lg font-bold text-on-primary shrink-0">
+                                            {userInitial}
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-semibold text-on-surface truncate">
+                                                {session.user.name ?? userEmail.split("@")[0]}
+                                            </p>
+                                            <p className="text-xs text-outline truncate">{userEmail}</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="py-1">
+                                    <a
+                                        href="/profile"
+                                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/60 transition-colors"
+                                    >
+                                        <span className="material-symbols-outlined text-[18px]">person</span>
+                                        Profile
+                                    </a>
+                                    <button
+                                        onClick={() => signOut({ callbackUrl: "/" })}
+                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-error hover:text-error hover:bg-surface-container-high/60 transition-colors cursor-pointer"
+                                    >
+                                        <span className="material-symbols-outlined text-[18px]">logout</span>
+                                        Sign out
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
             </nav>
         </header>
     );

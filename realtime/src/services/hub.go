@@ -34,24 +34,37 @@ func NewSocketHub() *SocketHub {
 		return hub
 	}
 
+	hub.lobby = NewLobby(hub)
+
 	go hub.consumeRedis()
 	return hub
 }
 
-func (h *SocketHub) AddConnection(userID string, conn *websocket.Conn) {
+func (h *SocketHub) AddConnection(userID string, email string, conn *websocket.Conn) {
 	if userID == "" {
 		return
 	}
 
 	h.mu.Lock()
-	h.clients[userID] = &UserConnection{Conn: conn, Mu: &sync.Mutex{}}
+	h.clients[userID] = &UserConnection{Conn: conn, Mu: &sync.Mutex{}, Email: email}
 	h.mu.Unlock()
+}
+
+func (h *SocketHub) GetUserEmail(userID string) string {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if client, ok := h.clients[userID]; ok {
+		return client.Email
+	}
+	return ""
 }
 
 func (h *SocketHub) RemoveConnection(userID string) {
 	if userID == "" {
 		return
 	}
+
+	h.lobby.LeaveLobby(userID)
 
 	h.mu.Lock()
 	delete(h.clients, userID)
@@ -92,17 +105,7 @@ func (h *SocketHub) HandleIncoming(userID string, raw []byte) {
 		return
 	}
 
-	event.From = userID
-	event.Source = h.id
-
-	if event.To != "" {
-		h.publish(event)
-		h.deliverToUser(event.To, event)
-		return
-	}
-
-	h.broadcastToAll(event)
-	h.publish(event)
+	h.RouteEvent(userID, event)
 }
 
 func (h *SocketHub) getClientsSnapshot() []*UserConnection {
