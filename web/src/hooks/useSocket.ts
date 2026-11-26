@@ -18,6 +18,7 @@ export function useSocket() {
     };
 
     socketClient.on("connection_state", onState);
+    setIsConnected(socketClient.state === "connected");
     socketClient.connect(token);
 
     return () => {

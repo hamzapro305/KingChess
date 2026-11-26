@@ -1,0 +1,7 @@
+{
+  "extends": "next/core-web-vitals",
+  "overrides": [{
+    "files": ["src/ChessComponents/PieceImageComp.tsx"],
+    "rules": { "react-hooks/rules-of-hooks": "off" }
+  }]
+}

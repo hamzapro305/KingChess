@@ -1,514 +1,709 @@
 "use client";
 
+import { Chess } from "chess.js";
 import ChessCanvas from "@/ChessComponents/ChessCanvas";
-import React, { useEffect, useState, useMemo, Suspense } from "react";
-import Header from "@/WebComponents/Header";
+import {
+  useEffect,
+  useState,
+  useMemo,
+  useLayoutEffect,
+  useRef,
+  Suspense,
+} from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import Shell from "@/components/design/Shell";
+import SymbolIcon from "@/components/design/SymbolIcon";
 import { useAppDispatch, useAppSelector } from "@/Redux/Hooks";
 import { CHESS_ACTIONS } from "@/Redux/slices/ChessSlice";
 import { useGame } from "@/hooks/useGame";
 import { useSession } from "next-auth/react";
 
 const formatTime = (secs: number) => {
-    const m = Math.floor(secs / 60).toString().padStart(2, "0");
-    const s = (secs % 60).toString().padStart(2, "0");
-    return `${m}:${s}`;
+  const m = Math.floor(secs / 60)
+    .toString()
+    .padStart(2, "0");
+  const s = (secs % 60).toString().padStart(2, "0");
+  return `${m}:${s}`;
 };
 
 function GameOverModal({
-    result,
-    isOnline,
-    currentTurn,
-    myName,
-    opponentName,
-    onNewGame,
-    onClose,
+  result,
+  isOnline,
+  currentTurn,
+  opponentName,
+  onNewGame,
+  onClose,
 }: {
-    result: string;
-    isOnline: boolean;
-    currentTurn: "w" | "b";
-    myName: string;
-    opponentName: string;
-    onNewGame: () => void;
-    onClose: () => void;
+  result: string;
+  isOnline: boolean;
+  currentTurn: "w" | "b";
+  opponentName: string;
+  onNewGame: () => void;
+  onClose: () => void;
 }) {
-    let title = "";
-    let subtitle = "";
-    let isWin = false;
-    let isLoss = false;
+  let title = "";
+  let subtitle = "";
+  let isWin = false;
+  let isLoss = false;
 
-    switch (result) {
-        case "checkmate":
-            if (isOnline) {
-                title = "Checkmate";
-                subtitle = "Better luck next time";
-                isLoss = true;
-            } else {
-                title = "Checkmate!";
-                subtitle = `${currentTurn === "w" ? "Black" : "White"} wins`;
-            }
-            break;
-        case "checkmate_win":
-            title = "Checkmate!";
-            subtitle = `${opponentName} has been checkmated`;
-            isWin = true;
-            break;
-        case "resigned":
-            title = "You Resigned";
-            subtitle = `${opponentName} wins`;
-            isLoss = true;
-            break;
-        case "opponent_resigned":
-            title = "You Win!";
-            subtitle = `${opponentName} resigned`;
-            isWin = true;
-            break;
-        case "draw":
-            title = "Draw";
-            subtitle = "Game drawn by agreement";
-            break;
-        case "stalemate":
-            title = "Stalemate";
-            subtitle = "No legal moves — draw";
-            break;
-        default:
-            title = "Game Over";
-            subtitle = result;
-    }
+  switch (result) {
+    case "checkmate":
+      if (isOnline) {
+        title = "Checkmate";
+        subtitle = "Better luck next time";
+        isLoss = true;
+      } else {
+        title = "Checkmate!";
+        subtitle = `${currentTurn === "w" ? "Black" : "White"} wins`;
+      }
+      break;
+    case "checkmate_win":
+      title = "Checkmate!";
+      subtitle = `${opponentName} has been checkmated`;
+      isWin = true;
+      break;
+    case "resigned":
+      title = "You Resigned";
+      subtitle = `${opponentName} wins`;
+      isLoss = true;
+      break;
+    case "opponent_resigned":
+      title = "You Win!";
+      subtitle = `${opponentName} resigned`;
+      isWin = true;
+      break;
+    case "draw":
+      title = "Draw";
+      subtitle = "Game drawn by agreement";
+      break;
+    case "stalemate":
+      title = "Stalemate";
+      subtitle = "No legal moves — draw";
+      break;
+    default:
+      title = "Game Over";
+      subtitle = result;
+  }
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-8 w-full max-w-sm text-center shadow-2xl">
-                <div className="text-5xl mb-4">
-                    {isWin ? "♚" : isLoss ? "⚐" : "½"}
-                </div>
-                <h2 className="font-headline-lg text-headline-lg font-bold text-on-surface mb-1">{title}</h2>
-                <p className="text-on-surface-variant font-body-md text-body-md mb-6">{subtitle}</p>
-                <div className="flex flex-col gap-3">
-                    <a
-                        href={isOnline ? "/play" : undefined}
-                        onClick={!isOnline ? onNewGame : undefined}
-                        className="py-3 rounded-xl bg-primary hover:bg-primary-fixed text-on-primary font-bold text-sm transition-all cursor-pointer block shadow-lg shadow-primary/20"
-                    >
-                        {isOnline ? "New Game" : "Play Again"}
-                    </a>
-                    <button
-                        onClick={onClose}
-                        className="py-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-sm font-medium transition-all cursor-pointer"
-                    >
-                        Review Board
-                    </button>
-                </div>
-            </div>
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-8 w-full max-w-sm text-center shadow-2xl">
+        <div className="text-5xl mb-4">{isWin ? "♚" : isLoss ? "⚐" : "½"}</div>
+        <h2 className="font-headline-lg text-headline-lg font-bold text-on-surface mb-1">
+          {title}
+        </h2>
+        <p className="text-on-surface-variant font-body-md text-body-md mb-6">
+          {subtitle}
+        </p>
+        <div className="flex flex-col gap-3">
+          <a
+            href={isOnline ? "/play" : undefined}
+            onClick={!isOnline ? onNewGame : undefined}
+            className="py-3 rounded-xl bg-primary hover:bg-primary-fixed text-on-primary font-bold text-sm transition-all cursor-pointer block shadow-lg shadow-primary/20"
+          >
+            {isOnline ? "New Game" : "Play Again"}
+          </a>
+          <button
+            onClick={onClose}
+            className="py-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-sm font-medium transition-all cursor-pointer"
+          >
+            Review Board
+          </button>
         </div>
-    );
+      </div>
+    </div>
+  );
 }
 
 function ResignConfirmDialog({
-    onConfirm,
-    onCancel,
+  onConfirm,
+  onCancel,
 }: {
-    onConfirm: () => void;
-    onCancel: () => void;
+  onConfirm: () => void;
+  onCancel: () => void;
 }) {
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
-            <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-8 w-full max-w-sm text-center shadow-2xl">
-                <div className="text-4xl mb-4">{"⚐"}</div>
-                <h2 className="font-headline-md text-headline-md font-bold text-on-surface mb-2">Resign Game?</h2>
-                <p className="text-on-surface-variant font-body-md text-body-md mb-6">
-                    Your opponent will win. This cannot be undone.
-                </p>
-                <div className="flex gap-3">
-                    <button
-                        onClick={onCancel}
-                        className="flex-1 py-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-sm font-medium transition-all cursor-pointer"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        onClick={onConfirm}
-                        className="flex-1 py-3 rounded-xl bg-error-container hover:brightness-110 text-error text-sm font-bold transition-all cursor-pointer"
-                    >
-                        Resign
-                    </button>
-                </div>
-            </div>
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+      <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-8 w-full max-w-sm text-center shadow-2xl">
+        <div className="text-4xl mb-4">{"⚐"}</div>
+        <h2 className="font-headline-md text-headline-md font-bold text-on-surface mb-2">
+          Resign Game?
+        </h2>
+        <p className="text-on-surface-variant font-body-md text-body-md mb-6">
+          Your opponent will win. This cannot be undone.
+        </p>
+        <div className="flex gap-3">
+          <button
+            onClick={onCancel}
+            className="flex-1 py-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-sm font-medium transition-all cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onConfirm}
+            className="flex-1 py-3 rounded-xl bg-error-container hover:brightness-110 text-error text-sm font-bold transition-all cursor-pointer"
+          >
+            Resign
+          </button>
         </div>
-    );
+      </div>
+    </div>
+  );
+}
+
+function BoardSlot() {
+  const slot = useRef<HTMLDivElement>(null);
+  const boardSize = useAppSelector((state) => state.Chess.boardSize);
+  const [zoom, setZoom] = useState(1);
+
+  useLayoutEffect(() => {
+    const host = slot.current;
+    if (!host) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setZoom(entry.contentRect.width / boardSize);
+    });
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [boardSize]);
+
+  return (
+    <div className="board-wrap live-board" ref={slot}>
+      <div style={{ zoom }}>
+        <ChessCanvas />
+      </div>
+    </div>
+  );
+}
+
+type Player = {
+  name: string;
+  time: number;
+  color: "w" | "b";
+  captured: string[];
+  isMe: boolean;
+};
+
+function PlayerCard({
+  player,
+  active,
+  opponent = false,
+}: {
+  player: Player;
+  active: boolean;
+  opponent?: boolean;
+}) {
+  return (
+    <div className="pbar">
+      <div className={"avatar" + (opponent ? " o" : "")}>
+        {player.name.slice(0, 2).toUpperCase()}
+      </div>
+      <div>
+        <b>
+          {player.name}{" "}
+          <span className="taken">
+            {player.captured.map((piece, index) => (
+              <SymbolIcon
+                className="pc"
+                key={index}
+                viewBox="0 0 40 40"
+                name={
+                  "p-" +
+                  (piece === piece.toUpperCase() ? "w" : "b") +
+                  piece.toLowerCase()
+                }
+              />
+            ))}
+          </span>
+        </b>
+        <small>
+          {player.color === "w" ? "White" : "Black"}
+          {active ? (player.isMe ? " · Your move" : " · To move") : ""}
+        </small>
+      </div>
+      <div className={"clk" + (active ? " on" : "")}>
+        {formatTime(player.time)}
+      </div>
+    </div>
+  );
+}
+
+type ObservedMove = { san: string; before: string; after: string };
+
+function useObservedMoves(fen: string, gameId: string | null) {
+  const previous = useRef({ fen, gameId });
+  const [moves, setMoves] = useState<ObservedMove[]>([]);
+
+  useEffect(() => {
+    const prior = previous.current;
+    previous.current = { fen, gameId };
+    if (prior.gameId !== gameId || fen === new Chess().fen()) {
+      setMoves((current) => (current.length ? [] : current));
+      return;
+    }
+    if (prior.fen === fen) return;
+    // The game reducer replaces its chess.js instance from FEN after each move.
+    // Recover notation for the display from the two confirmed positions.
+    const move = new Chess(prior.fen)
+      .moves({ verbose: true })
+      .find((candidate) => candidate.after === fen);
+    setMoves((current) => {
+      if (move)
+        return [...current, { san: move.san, before: prior.fen, after: fen }];
+      const index = current.findIndex((entry) => entry.after === fen);
+      return index < 0 ? [] : current.slice(0, index + 1);
+    });
+  }, [fen, gameId]);
+
+  return moves;
 }
 
 function GameContent() {
-    const dispatch = useAppDispatch();
-    const { data: session } = useSession();
-    const { instance, isPlayerWhite, online } = useAppSelector((s) => s.Chess);
-    const { isOnline, isMyTurn, resign, offerDraw, acceptDraw, declineDraw } = useGame();
+  const dispatch = useAppDispatch();
+  const { data: session } = useSession();
+  const gameId = useSearchParams().get("gameId");
+  const [tab, setTab] = useState<"moves" | "chat">("moves");
+  const [selectedMove, selectMove] = useState<number | null>(null);
+  const moves = useRef<HTMLOListElement>(null);
+  const { instance, isPlayerWhite, online } = useAppSelector((s) => s.Chess);
+  const { isOnline, isMyTurn, resign, offerDraw, acceptDraw, declineDraw } =
+    useGame();
 
-    const currentTurn = instance.turn();
-    const isCheckmate = instance.isCheckmate();
-    const isDraw = instance.isDraw();
-    const isGameOver = isCheckmate || isDraw || !!online?.result;
+  useEffect(() => {
+    if (!gameId) dispatch(CHESS_ACTIONS.resetGame());
+  }, [dispatch, gameId]);
 
-    const [whiteTime, setWhiteTime] = useState(600);
-    const [blackTime, setBlackTime] = useState(600);
-    const [showResignConfirm, setShowResignConfirm] = useState(false);
-    const [showGameOverModal, setShowGameOverModal] = useState(false);
+  const observedMoves = useObservedMoves(instance.fen(), gameId);
+  const currentTurn = instance.turn();
+  const isCheckmate = instance.isCheckmate();
+  const isDraw = instance.isDraw();
+  const isGameOver = isCheckmate || isDraw || !!online?.result;
 
-    useEffect(() => {
-        if (isGameOver) {
-            const timer = setTimeout(() => setShowGameOverModal(true), 400);
-            return () => clearTimeout(timer);
-        }
-    }, [isGameOver]);
+  const [whiteTime, setWhiteTime] = useState(600);
+  const [blackTime, setBlackTime] = useState(600);
+  const [showResignConfirm, setShowResignConfirm] = useState(false);
+  const [showGameOverModal, setShowGameOverModal] = useState(false);
 
-    useEffect(() => {
-        if (isGameOver) return;
-        const interval = setInterval(() => {
-            if (currentTurn === "w") {
-                setWhiteTime((prev) => (prev > 0 ? prev - 1 : 0));
-            } else {
-                setBlackTime((prev) => (prev > 0 ? prev - 1 : 0));
-            }
-        }, 1000);
-        return () => clearInterval(interval);
-    }, [currentTurn, isGameOver]);
-
-    const handleReset = () => {
-        dispatch(CHESS_ACTIONS.resetGame());
-        setWhiteTime(600);
-        setBlackTime(600);
-        setShowGameOverModal(false);
-    };
-
-    const handleUndo = () => {
-        if (isOnline) return;
-        dispatch(CHESS_ACTIONS.undoMove());
-    };
-
-    const handleFlip = () => {
-        if (isOnline) return;
-        dispatch(CHESS_ACTIONS.setIsPlayerWhite(!isPlayerWhite));
-    };
-
-    const handleResign = () => {
-        setShowResignConfirm(false);
-        resign();
-    };
-
-    const capturedPieces = useMemo(() => {
-        const initialCounts: Record<string, { w: number; b: number }> = {
-            p: { w: 8, b: 8 }, r: { w: 2, b: 2 }, n: { w: 2, b: 2 },
-            b: { w: 2, b: 2 }, q: { w: 1, b: 1 }, k: { w: 1, b: 1 },
-        };
-        const currentCounts: Record<string, { w: number; b: number }> = {
-            p: { w: 0, b: 0 }, r: { w: 0, b: 0 }, n: { w: 0, b: 0 },
-            b: { w: 0, b: 0 }, q: { w: 0, b: 0 }, k: { w: 0, b: 0 },
-        };
-        const board = instance.board();
-        for (const row of board) {
-            for (const square of row) {
-                if (square) currentCounts[square.type][square.color] += 1;
-            }
-        }
-        const capturedW: string[] = [];
-        const capturedB: string[] = [];
-        Object.keys(initialCounts).forEach((type) => {
-            const diffW = initialCounts[type].w - currentCounts[type].w;
-            const diffB = initialCounts[type].b - currentCounts[type].b;
-            for (let i = 0; i < diffW; i++) capturedB.push(type.toUpperCase());
-            for (let i = 0; i < diffB; i++) capturedW.push(type);
-        });
-        return { white: capturedW, black: capturedB };
-    }, [instance]);
-
-    const rawHistory = instance.history();
-    const moveHistoryList = useMemo(() => {
-        const list = [];
-        for (let i = 0; i < rawHistory.length; i += 2) {
-            list.push({
-                num: Math.floor(i / 2) + 1,
-                white: rawHistory[i],
-                black: rawHistory[i + 1] || "",
-            });
-        }
-        return list;
-    }, [rawHistory]);
-
-    const myEmail = session?.user?.email ?? "";
-    const myName = session?.user?.name ?? (myEmail.split("@")[0] || "You");
-    const opponentName = online?.opponentName || "Opponent";
-
-    let gameResult = "";
-    if (isCheckmate) {
-        gameResult = isOnline
-            ? (isMyTurn ? "checkmate" : "checkmate_win")
-            : "checkmate";
-    } else if (isDraw) {
-        gameResult = "stalemate";
-    } else if (online?.result) {
-        gameResult = online.result;
-    }
-
-    let statusTitle = "Active";
-    let statusMessage = `${currentTurn === "w" ? "White" : "Black"} to move`;
-    let statusColor = "bg-secondary";
-
-    if (isOnline && !isGameOver) {
-        statusMessage = isMyTurn ? "Your turn" : `${opponentName}'s turn`;
-    }
-
-    if (instance.inCheck() && !isGameOver) {
-        statusTitle = "Check!";
-        statusMessage = isOnline
-            ? (isMyTurn ? "Your King is in check!" : `${opponentName}'s King is in check!`)
-            : `${currentTurn === "w" ? "White" : "Black"} is in check`;
-        statusColor = "bg-primary";
-    }
-
+  useEffect(() => {
     if (isGameOver) {
-        if (isCheckmate) {
-            statusTitle = "Checkmate";
-            statusMessage = isOnline
-                ? (isMyTurn ? "You lost" : "You won!")
-                : `${currentTurn === "w" ? "Black" : "White"} wins`;
-            statusColor = isOnline && !isMyTurn ? "bg-secondary" : "bg-error";
-        } else if (isDraw) {
-            statusTitle = "Stalemate";
-            statusMessage = "Draw";
-            statusColor = "bg-outline";
-        } else if (online?.result === "resigned") {
-            statusTitle = "Resigned";
-            statusMessage = "You resigned";
-            statusColor = "bg-error";
-        } else if (online?.result === "opponent_resigned") {
-            statusTitle = "Victory";
-            statusMessage = `${opponentName} resigned`;
-            statusColor = "bg-secondary";
-        } else if (online?.result === "draw") {
-            statusTitle = "Draw";
-            statusMessage = "Drawn by agreement";
-            statusColor = "bg-outline";
-        }
+      const timer = setTimeout(() => setShowGameOverModal(true), 400);
+      return () => clearTimeout(timer);
     }
+  }, [isGameOver]);
 
-    const topPlayer = {
-        name: isOnline ? opponentName : (isPlayerWhite ? "Black" : "White"),
-        time: isPlayerWhite ? blackTime : whiteTime,
-        color: (isPlayerWhite ? "b" : "w") as "w" | "b",
-        captured: isPlayerWhite ? capturedPieces.black : capturedPieces.white,
-        isMe: false,
+  useEffect(() => {
+    if (isGameOver) return;
+    const interval = setInterval(() => {
+      if (currentTurn === "w") {
+        setWhiteTime((prev) => (prev > 0 ? prev - 1 : 0));
+      } else {
+        setBlackTime((prev) => (prev > 0 ? prev - 1 : 0));
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [currentTurn, isGameOver]);
+
+  const handleReset = () => {
+    dispatch(CHESS_ACTIONS.resetGame());
+    selectMove(null);
+    setWhiteTime(600);
+    setBlackTime(600);
+    setShowGameOverModal(false);
+  };
+
+  const handleUndo = () => {
+    if (isOnline) return;
+    const lastMove = observedMoves[observedMoves.length - 1];
+    if (lastMove) {
+      dispatch(CHESS_ACTIONS.initChess(lastMove.before));
+      dispatch(CHESS_ACTIONS.setSelected(null));
+    } else {
+      dispatch(CHESS_ACTIONS.undoMove());
+    }
+  };
+
+  const handleFlip = () => {
+    if (isOnline) return;
+    dispatch(CHESS_ACTIONS.setIsPlayerWhite(!isPlayerWhite));
+  };
+
+  const handleResign = () => {
+    setShowResignConfirm(false);
+    resign();
+  };
+
+  const capturedPieces = useMemo(() => {
+    const initialCounts: Record<string, { w: number; b: number }> = {
+      p: { w: 8, b: 8 },
+      r: { w: 2, b: 2 },
+      n: { w: 2, b: 2 },
+      b: { w: 2, b: 2 },
+      q: { w: 1, b: 1 },
+      k: { w: 1, b: 1 },
     };
-
-    const bottomPlayer = {
-        name: isOnline ? myName : (isPlayerWhite ? "White" : "Black"),
-        time: isPlayerWhite ? whiteTime : blackTime,
-        color: (isPlayerWhite ? "w" : "b") as "w" | "b",
-        captured: isPlayerWhite ? capturedPieces.white : capturedPieces.black,
-        isMe: true,
+    const currentCounts: Record<string, { w: number; b: number }> = {
+      p: { w: 0, b: 0 },
+      r: { w: 0, b: 0 },
+      n: { w: 0, b: 0 },
+      b: { w: 0, b: 0 },
+      q: { w: 0, b: 0 },
+      k: { w: 0, b: 0 },
     };
+    const board = instance.board();
+    for (const row of board) {
+      for (const square of row) {
+        if (square) currentCounts[square.type][square.color] += 1;
+      }
+    }
+    const capturedW: string[] = [];
+    const capturedB: string[] = [];
+    Object.keys(initialCounts).forEach((type) => {
+      const diffW = initialCounts[type].w - currentCounts[type].w;
+      const diffB = initialCounts[type].b - currentCounts[type].b;
+      for (let i = 0; i < diffW; i++) capturedB.push(type.toUpperCase());
+      for (let i = 0; i < diffB; i++) capturedW.push(type);
+    });
+    return { white: capturedW, black: capturedB };
+  }, [instance]);
 
-    const pieceSymbols: Record<string, string> = {
-        P: "♙", R: "♖", N: "♘", B: "♗", Q: "♕", K: "♔",
-        p: "♟", r: "♜", n: "♞", b: "♝", q: "♛", k: "♚",
-    };
+  const rawHistory = observedMoves.map((move) => move.san);
+  const moveHistoryList = useMemo(() => {
+    const list = [];
+    for (let i = 0; i < rawHistory.length; i += 2) {
+      list.push({
+        num: Math.floor(i / 2) + 1,
+        white: rawHistory[i],
+        black: rawHistory[i + 1] || "",
+      });
+    }
+    return list;
+  }, [rawHistory]);
 
-    const PlayerCard = ({ player }: { player: typeof topPlayer }) => (
-        <div className="w-[500px] flex items-center justify-between bg-surface-container-low border border-outline-variant/30 rounded-xl p-3 backdrop-blur-md">
-            <div className="flex items-center gap-3">
-                <div className={`w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold border ${
-                    player.color === "w"
-                        ? "bg-white text-surface-container-lowest border-outline-variant/40"
-                        : "bg-surface-container text-on-surface border-outline-variant/30"
-                }`}>
-                    {player.name.charAt(0).toUpperCase()}
+  const myEmail = session?.user?.email ?? "";
+  const myName = session?.user?.name ?? (myEmail.split("@")[0] || "You");
+  const opponentName = online?.opponentName || "Opponent";
+
+  let gameResult = "";
+  if (isCheckmate) {
+    gameResult = isOnline
+      ? isMyTurn
+        ? "checkmate"
+        : "checkmate_win"
+      : "checkmate";
+  } else if (isDraw) {
+    gameResult = "stalemate";
+  } else if (online?.result) {
+    gameResult = online.result;
+  }
+
+  let statusTitle = "Active";
+  let statusMessage = `${currentTurn === "w" ? "White" : "Black"} to move`;
+
+  if (isOnline && !isGameOver) {
+    statusMessage = isMyTurn ? "Your turn" : `${opponentName}'s turn`;
+  }
+
+  if (instance.inCheck() && !isGameOver) {
+    statusTitle = "Check!";
+    statusMessage = isOnline
+      ? isMyTurn
+        ? "Your King is in check!"
+        : `${opponentName}'s King is in check!`
+      : `${currentTurn === "w" ? "White" : "Black"} is in check`;
+  }
+
+  if (isGameOver) {
+    if (isCheckmate) {
+      statusTitle = "Checkmate";
+      statusMessage = isOnline
+        ? isMyTurn
+          ? "You lost"
+          : "You won!"
+        : `${currentTurn === "w" ? "Black" : "White"} wins`;
+    } else if (isDraw) {
+      statusTitle = "Stalemate";
+      statusMessage = "Draw";
+    } else if (online?.result === "resigned") {
+      statusTitle = "Resigned";
+      statusMessage = "You resigned";
+    } else if (online?.result === "opponent_resigned") {
+      statusTitle = "Victory";
+      statusMessage = `${opponentName} resigned`;
+    } else if (online?.result === "draw") {
+      statusTitle = "Draw";
+      statusMessage = "Drawn by agreement";
+    }
+  }
+
+  const topPlayer = {
+    name: isOnline ? opponentName : isPlayerWhite ? "Black" : "White",
+    time: isPlayerWhite ? blackTime : whiteTime,
+    color: (isPlayerWhite ? "b" : "w") as "w" | "b",
+    captured: isPlayerWhite ? capturedPieces.black : capturedPieces.white,
+    isMe: false,
+  };
+
+  const bottomPlayer = {
+    name: isOnline ? myName : isPlayerWhite ? "White" : "Black",
+    time: isPlayerWhite ? whiteTime : blackTime,
+    color: (isPlayerWhite ? "w" : "b") as "w" | "b",
+    captured: isPlayerWhite ? capturedPieces.white : capturedPieces.black,
+    isMe: true,
+  };
+
+  const active = (player: Player) =>
+    !isGameOver && player.color === currentTurn;
+  const displayedMove =
+    selectedMove === null
+      ? rawHistory.length - 1
+      : Math.min(selectedMove, rawHistory.length - 1);
+
+  useEffect(() => {
+    const item = moves.current?.querySelector(".mv.on");
+    if (item instanceof HTMLElement && moves.current) {
+      moves.current.scrollTop =
+        item.offsetTop -
+        moves.current.offsetTop -
+        moves.current.clientHeight / 2 +
+        item.clientHeight / 2;
+    }
+  }, [displayedMove, tab]);
+
+  function navigateMoves(action: string) {
+    const index =
+      {
+        first: 0,
+        prev: displayedMove - 1,
+        next: displayedMove + 1,
+        last: rawHistory.length - 1,
+      }[action] ?? displayedMove;
+    selectMove(Math.max(0, Math.min(rawHistory.length - 1, index)));
+  }
+
+  return (
+    <Shell screen="game">
+      <section className="screen on" id="s-game">
+        {showResignConfirm && (
+          <ResignConfirmDialog
+            onConfirm={handleResign}
+            onCancel={() => setShowResignConfirm(false)}
+          />
+        )}
+        {showGameOverModal && isGameOver && (
+          <GameOverModal
+            result={gameResult}
+            isOnline={isOnline}
+            currentTurn={currentTurn}
+            opponentName={opponentName}
+            onNewGame={handleReset}
+            onClose={() => setShowGameOverModal(false)}
+          />
+        )}
+        <div className="topbar">
+          <h2>{isOnline ? "Live game" : "Local game"}</h2>
+          <span className="pill blue">Standard chess</span>
+          <span className="pill green">{statusTitle}</span>
+          <div className="r">
+            <Link className="btn sm" href="/">
+              Leave game
+            </Link>
+          </div>
+        </div>
+        <div className="game">
+          <div className="gcol">
+            <div className="panel pad">
+              <div className="ph">
+                <h3>{isOnline ? "Opponent" : "Players"}</h3>
+              </div>
+              <div className="pbar">
+                <div className="avatar o">
+                  {topPlayer.name.slice(0, 2).toUpperCase()}
                 </div>
                 <div>
-                    <div className="font-semibold text-on-surface flex items-center gap-2 text-sm">
-                        {player.name}
-                        {isOnline && player.isMe && (
-                            <span className="text-[10px] text-primary bg-primary/10 px-1.5 py-0.5 rounded-full border border-primary/25">YOU</span>
-                        )}
-                        {currentTurn === player.color && !isGameOver && (
-                            <span className="w-2 h-2 rounded-full bg-secondary animate-pulse" />
-                        )}
-                    </div>
-                    <div className="flex gap-0.5 mt-0.5 text-sm">
-                        {player.captured.length > 0 ? (
-                            player.captured.map((p, idx) => (
-                                <span key={idx} className="text-on-surface-variant">
-                                    {pieceSymbols[p] ?? p}
-                                </span>
-                            ))
-                        ) : (
-                            <span className="text-[11px] text-outline">No captures</span>
-                        )}
-                    </div>
+                  <b>{topPlayer.name}</b>
+                  <small>{topPlayer.color === "w" ? "White" : "Black"}</small>
                 </div>
+              </div>
             </div>
-            <div className={`px-3 py-1.5 rounded-lg text-lg font-bold font-clock-display tracking-wider border ${
-                currentTurn === player.color && !isGameOver
-                    ? "bg-primary text-on-primary border-primary/40"
-                    : "bg-surface-container/40 text-on-surface-variant border-outline-variant/20"
-            }`}>
-                {formatTime(player.time)}
+            <div className="panel pad">
+              <div className="ph">
+                <h3>Rating at stake</h3>
+              </div>
+              <div className="stakes">
+                {["Win", "Draw", "Loss"].map((label) => (
+                  <div key={label}>
+                    <b>—</b>
+                    <small>{label}</small>
+                  </div>
+                ))}
+              </div>
             </div>
-        </div>
-    );
-
-    return (
-        <div className="min-h-screen bg-surface-container-lowest text-on-surface flex flex-col">
-            <Header />
-
-            {showResignConfirm && (
-                <ResignConfirmDialog
-                    onConfirm={handleResign}
-                    onCancel={() => setShowResignConfirm(false)}
-                />
-            )}
-            {showGameOverModal && isGameOver && (
-                <GameOverModal
-                    result={gameResult}
-                    isOnline={isOnline}
-                    currentTurn={currentTurn}
-                    myName={myName}
-                    opponentName={opponentName}
-                    onNewGame={handleReset}
-                    onClose={() => setShowGameOverModal(false)}
-                />
-            )}
-
-            <main className="flex-1 flex flex-col lg:flex-row max-w-[1400px] w-full mx-auto p-4 lg:p-8 gap-8 items-center lg:items-start justify-center">
-                <div className="flex flex-col gap-3 items-center">
-                    <PlayerCard player={topPlayer} />
-                    <div className="shadow-2xl shadow-primary/10 rounded-xl overflow-hidden">
-                        <ChessCanvas />
-                    </div>
-                    <PlayerCard player={bottomPlayer} />
-                </div>
-
-                <div className="flex-grow w-full lg:max-w-[420px] flex flex-col gap-5">
-                    {/* Status */}
-                    <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-5 backdrop-blur-md flex items-center gap-4">
-                        <div className={`w-3 h-3 rounded-full shrink-0 ${statusColor}`} />
-                        <div>
-                            <h3 className="font-label-sm text-label-sm uppercase tracking-wider text-outline">{statusTitle}</h3>
-                            <p className="text-on-surface font-semibold text-base">{statusMessage}</p>
-                        </div>
-                    </div>
-
-                    {/* Draw: received */}
-                    {isOnline && online?.drawOffer === "received" && !isGameOver && (
-                        <div className="bg-primary/10 border border-primary/30 rounded-2xl p-5 backdrop-blur-md">
-                            <p className="text-primary font-body-md text-body-md font-semibold mb-3">
-                                {opponentName} offers a draw
-                            </p>
-                            <div className="flex gap-3">
-                                <button
-                                    onClick={acceptDraw}
-                                    className="flex-1 py-2.5 rounded-xl bg-secondary hover:brightness-110 text-on-primary text-sm font-semibold transition-all cursor-pointer"
-                                >
-                                    Accept
-                                </button>
-                                <button
-                                    onClick={declineDraw}
-                                    className="flex-1 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-sm font-semibold transition-all cursor-pointer"
-                                >
-                                    Decline
-                                </button>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Draw: sent */}
-                    {isOnline && online?.drawOffer === "sent" && !isGameOver && (
-                        <div className="bg-surface-container border border-outline-variant/30 rounded-2xl p-4 backdrop-blur-md flex items-center gap-3">
-                            <div className="w-2 h-2 rounded-full bg-primary animate-pulse shrink-0" />
-                            <p className="text-on-surface-variant text-sm">Draw offered — waiting for {opponentName}</p>
-                        </div>
-                    )}
-
-                    {/* Controls */}
-                    <div className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-5 backdrop-blur-md flex flex-col gap-4">
-                        <h3 className="font-label-sm text-label-sm uppercase tracking-wider text-outline">Actions</h3>
-
-                        {isOnline ? (
-                            <div className="grid grid-cols-2 gap-3">
-                                <button
-                                    onClick={() => setShowResignConfirm(true)}
-                                    disabled={isGameOver}
-                                    className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-error/10 hover:bg-error/20 border border-error/25 text-error text-sm font-medium transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                                >
-                                    <span className="material-symbols-outlined text-[18px]">flag</span>
-                                    Resign
-                                </button>
-                                <button
-                                    onClick={offerDraw}
-                                    disabled={isGameOver || online?.drawOffer !== "none"}
-                                    className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-sm font-medium transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                                >
-                                    {"½"} Draw
-                                </button>
-                                {isGameOver && (
-                                    <a
-                                        href="/play"
-                                        className="col-span-2 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-primary hover:bg-primary-fixed text-on-primary font-bold text-sm transition-all cursor-pointer shadow-lg shadow-primary/20"
-                                    >
-                                        New Game
-                                    </a>
-                                )}
-                            </div>
+            <div className="panel pad">
+              <div className="ph">
+                <h3>Game</h3>
+              </div>
+              <div className="kv">
+                <span>Time control</span>10 min
+              </div>
+              <div className="kv">
+                <span>Variant</span>Standard chess
+              </div>
+              <div className="kv">
+                <span>Clock</span>Local display
+              </div>
+              <div className="kv" role="status">
+                <span>Position</span>
+                {statusMessage}
+              </div>
+            </div>
+          </div>
+          <div className="gboard">
+            <PlayerCard
+              player={topPlayer}
+              active={active(topPlayer)}
+              opponent
+            />
+            <div className="stack">
+              <div
+                className="evbar unavailable-eval"
+                aria-label="Evaluation unavailable"
+              >
+                <div className="fill" />
+              </div>
+              <BoardSlot />
+            </div>
+            <PlayerCard player={bottomPlayer} active={active(bottomPlayer)} />
+          </div>
+          <div className="gcol live-side">
+            <div className="tabs" role="tablist" aria-label="Game activity">
+              <button
+                role="tab"
+                aria-controls="t-moves"
+                aria-selected={tab === "moves"}
+                onClick={() => setTab("moves")}
+              >
+                Moves
+              </button>
+              <button
+                role="tab"
+                aria-controls="t-chat"
+                aria-selected={tab === "chat"}
+                onClick={() => setTab("chat")}
+              >
+                Chat
+              </button>
+            </div>
+            {tab === "moves" ? (
+              <div className="panel live-moves" id="t-moves" role="tabpanel">
+                <ol className="moves" ref={moves}>
+                  {moveHistoryList.map(({ num, white, black }) => (
+                    <li key={num}>
+                      <span className="no">{num}.</span>
+                      {[white, black].map((move, side) => {
+                        const index = (num - 1) * 2 + side;
+                        return move ? (
+                          <button
+                            key={side}
+                            className={
+                              "mv" + (displayedMove === index ? " on" : "")
+                            }
+                            aria-current={displayedMove === index}
+                            onClick={() => selectMove(index)}
+                          >
+                            {move}
+                          </button>
                         ) : (
-                            <div className="grid grid-cols-2 gap-3">
-                                <button onClick={handleReset} className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-sm font-medium transition-all cursor-pointer">
-                                    <span className="material-symbols-outlined text-[18px]">refresh</span>
-                                    New Game
-                                </button>
-                                <button onClick={handleUndo} className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-sm font-medium transition-all cursor-pointer">
-                                    <span className="material-symbols-outlined text-[18px]">undo</span>
-                                    Undo
-                                </button>
-                                <button onClick={handleFlip} className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-sm font-medium transition-all cursor-pointer">
-                                    <span className="material-symbols-outlined text-[18px]">swap_vert</span>
-                                    Flip
-                                </button>
-                                <a href="/play" className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-primary hover:bg-primary-fixed text-on-primary font-bold shadow-lg shadow-primary/20 text-sm transition-all cursor-pointer">
-                                    <span className="material-symbols-outlined text-[18px]">sports_esports</span>
-                                    Play Online
-                                </a>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Move history */}
-                    <div className="flex-grow min-h-[250px] bg-surface-container-low border border-outline-variant/30 rounded-2xl p-5 backdrop-blur-md flex flex-col">
-                        <h3 className="font-label-sm text-label-sm uppercase tracking-wider text-outline mb-3">Moves</h3>
-                        <div className="flex-1 overflow-y-auto max-h-[300px] pr-1">
-                            {moveHistoryList.length > 0 ? (
-                                <div className="grid grid-cols-12 gap-y-1.5 text-sm">
-                                    {moveHistoryList.map((move) => (
-                                        <React.Fragment key={move.num}>
-                                            <div className="col-span-2 text-outline font-clock-display text-xs leading-6">{move.num}.</div>
-                                            <div className="col-span-5 text-on-surface font-clock-display leading-6">{move.white}</div>
-                                            <div className="col-span-5 text-on-surface-variant font-clock-display leading-6">{move.black}</div>
-                                        </React.Fragment>
-                                    ))}
-                                </div>
-                            ) : (
-                                <div className="h-full flex items-center justify-center text-outline text-sm">
-                                    No moves yet
-                                </div>
-                            )}
-                        </div>
-                    </div>
+                          <span key={side} />
+                        );
+                      })}
+                    </li>
+                  ))}
+                </ol>
+                {!rawHistory.length && (
+                  <p className="empty-moves">No moves yet</p>
+                )}
+              </div>
+            ) : (
+              <div className="panel pad" id="t-chat" role="tabpanel">
+                <div className="chat">Chat is unavailable.</div>
+              </div>
+            )}
+            <div className="ctl">
+              {["first", "prev", "next", "last"].map((action) => (
+                <button
+                  key={action}
+                  disabled={!rawHistory.length || tab !== "moves"}
+                  aria-label={action + " move"}
+                  onClick={() => navigateMoves(action)}
+                >
+                  <SymbolIcon name={"i-" + action} />
+                </button>
+              ))}
+            </div>
+            <div className="acts">
+              {isOnline ? (
+                <>
+                  <button
+                    className="btn"
+                    disabled={isGameOver || online?.drawOffer !== "none"}
+                    onClick={offerDraw}
+                  >
+                    Offer draw
+                  </button>
+                  <button
+                    className="btn"
+                    disabled={isGameOver}
+                    onClick={() => setShowResignConfirm(true)}
+                  >
+                    Resign
+                  </button>
+                  {isGameOver && (
+                    <Link className="btn" href="/play">
+                      New game
+                    </Link>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button className="btn" onClick={handleReset}>
+                    New game
+                  </button>
+                  <button className="btn" onClick={handleUndo}>
+                    Undo
+                  </button>
+                  <button className="btn" onClick={handleFlip}>
+                    Flip
+                  </button>
+                </>
+              )}
+            </div>
+            {isOnline && !isGameOver && online?.drawOffer === "received" && (
+              <div className="panel pad">
+                <p>{opponentName} offers a draw</p>
+                <div className="acts">
+                  <button className="btn blue" onClick={acceptDraw}>
+                    Accept
+                  </button>
+                  <button className="btn" onClick={declineDraw}>
+                    Decline
+                  </button>
                 </div>
-            </main>
+              </div>
+            )}
+            {isOnline && !isGameOver && online?.drawOffer === "sent" && (
+              <p role="status">Draw offer sent.</p>
+            )}
+          </div>
         </div>
-    );
+      </section>
+    </Shell>
+  );
 }
 
 export default function Page() {
-    return (
-        <Suspense>
-            <GameContent />
-        </Suspense>
-    );
+  return (
+    <Suspense>
+      <GameContent />
+    </Suspense>
+  );
 }

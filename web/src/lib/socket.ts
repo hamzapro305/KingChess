@@ -19,7 +19,7 @@ class SocketClient {
   state: "disconnected" | "connecting" | "connected" = "disconnected";
 
   connect(token: string) {
-    if (this.token === token && this.ws?.readyState === WebSocket.OPEN) return;
+    if (this.token === token && (this.ws?.readyState === WebSocket.OPEN || this.ws?.readyState === WebSocket.CONNECTING)) return;
 
     this.token = token;
     this.intentionallyClosed = false;
@@ -60,15 +60,18 @@ class SocketClient {
 
     const wsUrl = `${process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:3001"}/ws?token=${this.token}`;
     this.state = "connecting";
-    this.ws = new WebSocket(wsUrl);
+    const ws = new WebSocket(wsUrl);
+    this.ws = ws;
 
-    this.ws.onopen = () => {
+    ws.onopen = () => {
+      if (this.ws !== ws) return;
       this.state = "connected";
       this.reconnectDelay = 1000;
       this.emit({ type: "connection_state", payload: { state: "connected" } });
     };
 
-    this.ws.onmessage = (e) => {
+    ws.onmessage = (e) => {
+      if (this.ws !== ws) return;
       try {
         const event: SocketEvent = JSON.parse(e.data);
         this.emit(event);
@@ -77,14 +80,15 @@ class SocketClient {
       }
     };
 
-    this.ws.onclose = () => {
+    ws.onclose = () => {
+      if (this.ws !== ws) return;
       this.state = "disconnected";
       this.emit({ type: "connection_state", payload: { state: "disconnected" } });
       if (!this.intentionallyClosed) this.scheduleReconnect();
     };
 
-    this.ws.onerror = () => {
-      this.ws?.close();
+    ws.onerror = () => {
+      ws.close();
     };
   }
 
