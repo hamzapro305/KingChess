@@ -1,10 +1,12 @@
 import { configureStore } from "@reduxjs/toolkit";
 import ChessSlice from "./slices/ChessSlice";
+import ChessUISlice from "./slices/ChessUISlice";
 import ArrowSlice from "./slices/ArrowSlice";
 
 export const store = configureStore({
     reducer: {
         Chess: ChessSlice,
+        ChessUI: ChessUISlice,
         Arrow: ArrowSlice,
     },
     middleware: (getDefaultMiddleware) =>

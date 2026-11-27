@@ -52,4 +52,13 @@ const PiecesImages: PiecesImagesType = {
 	},
 };
 
-export { PiecesImages, type PiecesImagesType };
+const ReplayPiecesImages: PiecesImagesType = {
+	k: { w: "/assets/pieces/replay/wk.svg", b: "/assets/pieces/replay/bk.svg" },
+	p: { w: "/assets/pieces/replay/wp.svg", b: "/assets/pieces/replay/bp.svg" },
+	n: { w: "/assets/pieces/replay/wn.svg", b: "/assets/pieces/replay/bn.svg" },
+	b: { w: "/assets/pieces/replay/wb.svg", b: "/assets/pieces/replay/bb.svg" },
+	r: { w: "/assets/pieces/replay/wr.svg", b: "/assets/pieces/replay/br.svg" },
+	q: { w: "/assets/pieces/replay/wq.svg", b: "/assets/pieces/replay/bq.svg" },
+};
+
+export { PiecesImages, ReplayPiecesImages, type PiecesImagesType };

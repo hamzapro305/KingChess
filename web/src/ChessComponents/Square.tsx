@@ -17,6 +17,7 @@ type Props = {
 const Square: FC<Props> = ({ Sq }) => {
     const { isWhite, loc, pos } = Sq;
     const { selected, instance, squareSize, online } = useAppSelector((s) => s.Chess);
+    const squareColors = useAppSelector((s) => s.ChessUI.squareColors);
     const [Hover, setHover] = useState(false);
     const dispatch = useDispatch();
 
@@ -69,29 +70,12 @@ const Square: FC<Props> = ({ Sq }) => {
         }
     };
     const getBoxColor = () => {
-        if (isThisPieceIsKingAndChecked()) {
-            // Check Color
-            return "#ff0000";
-        }
-        let color = isWhite ? "#ffffff" : "#769656";
-        if (Hover) {
-            // On Hover
-            color = "#c1e3f7";
-        }
-        if (ChessRulesHelper.isLegalMove(selected, instance, loc)) {
-            // For Possible for this piece
-            color = "#c1e3f7";
-        }
-        if (isAttacked()) {
-            // If this piece is attacked by selected piece
-            color = "#ff0000";
-        }
-        if (selected === loc) {
-            // If This Piece Selected
-            color = "#0000ff";
-        }
-
-        return color;
+        if (isThisPieceIsKingAndChecked()) return squareColors.check;
+        if (selected === loc) return squareColors.selected;
+        if (isAttacked()) return squareColors.capture;
+        if (ChessRulesHelper.isLegalMove(selected, instance, loc)) return squareColors.legalMove;
+        if (Hover) return squareColors.hover;
+        return isWhite ? squareColors.light : squareColors.dark;
     };
 
     const isThisPieceIsKingAndChecked = () => {

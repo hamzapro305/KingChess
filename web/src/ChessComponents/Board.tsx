@@ -31,7 +31,7 @@ const Board: FC<Props> = ({  }) => {
                         <Square Sq={sq}  />
                         {item?.type && (
                             <PieceImageComp
-                                
+                                item={item}
                                 boardSize={boardSize}
                                 Sq={sq}
                             />

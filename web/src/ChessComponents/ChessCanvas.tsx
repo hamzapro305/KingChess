@@ -47,8 +47,7 @@ export default function ChessCanvas() {
         <Board />
         <ArrowLayer />
         <PlaneForArrows />
-        <ambientLight intensity={0.8} position={[0, 0, 20]} />
-        <directionalLight position={[10, 10, 5]} />
+        <ambientLight intensity={2.3} position={[0, 0, 10]} />
       </Canvas>
     </div>
   );

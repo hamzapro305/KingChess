@@ -1,7 +1,7 @@
 import { useTexture } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import { motion } from "framer-motion-3d";
-import { PiecesImages } from "@/utils/Chess/PieceImages";
+import type { Color, PieceSymbol } from "chess.js";
 import { useGesture } from "react-use-gesture";
 import { CHESS_ACTIONS } from "@/Redux/slices/ChessSlice";
 import { ARROW_ACTIONS } from "@/Redux/slices/ArrowSlice";
@@ -18,14 +18,17 @@ import { emitMoveMade } from "@/lib/moveEmitter";
 type PieceImageProps = {
     boardSize: number;
     Sq: SquareT;
+    item: { type: PieceSymbol; color: Color };
 };
 
 const PieceImageComp: FC<PieceImageProps> = ({
     Sq,
     boardSize,
+    item,
 }) => {
     const dispatch = useAppDispatch();
     const canvas = useThree((state) => state.gl.domElement);
+    const pieceImage = useAppSelector((s) => s.ChessUI.pieceImages[item.type][item.color]);
 
     const {
         instance,
@@ -41,15 +44,7 @@ const PieceImageComp: FC<PieceImageProps> = ({
 
     const { loc } = Sq;
 
-    const item = instance.get(loc);
-
-    if (!item) {
-        return null;
-    }
-
-    const pieceTexture = useTexture(
-        PiecesImages[item.type][item.color]
-    );
+    const pieceTexture = useTexture(pieceImage);
 
     const pieceSize = squareSize - 4;
 
