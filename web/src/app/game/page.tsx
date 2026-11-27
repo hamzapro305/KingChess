@@ -6,7 +6,6 @@ import {
   useEffect,
   useState,
   useMemo,
-  useLayoutEffect,
   useRef,
   Suspense,
 } from "react";
@@ -19,7 +18,8 @@ import { CHESS_ACTIONS } from "@/Redux/slices/ChessSlice";
 import { useGame } from "@/hooks/useGame";
 import { useSession } from "next-auth/react";
 
-const formatTime = (secs: number) => {
+const formatTime = (secs: number | null) => {
+  if (secs === null) return "--:--";
   const m = Math.floor(secs / 60)
     .toString()
     .padStart(2, "0");
@@ -80,6 +80,20 @@ function GameOverModal({
     case "stalemate":
       title = "Stalemate";
       subtitle = "No legal moves — draw";
+      break;
+    case "board_draw":
+      title = "Draw";
+      subtitle = "The game ended in a draw.";
+      break;
+    case "timeout":
+      title = "Time expired";
+      subtitle = `${opponentName} wins on time.`;
+      isLoss = true;
+      break;
+    case "timeout_win":
+      title = "You win on time";
+      subtitle = `${opponentName} ran out of time.`;
+      isWin = true;
       break;
     default:
       title = "Game Over";
@@ -152,33 +166,9 @@ function ResignConfirmDialog({
   );
 }
 
-function BoardSlot() {
-  const slot = useRef<HTMLDivElement>(null);
-  const boardSize = useAppSelector((state) => state.Chess.boardSize);
-  const [zoom, setZoom] = useState(1);
-
-  useLayoutEffect(() => {
-    const host = slot.current;
-    if (!host) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setZoom(entry.contentRect.width / boardSize);
-    });
-    observer.observe(host);
-    return () => observer.disconnect();
-  }, [boardSize]);
-
-  return (
-    <div className="board-wrap live-board" ref={slot}>
-      <div style={{ zoom }}>
-        <ChessCanvas />
-      </div>
-    </div>
-  );
-}
-
 type Player = {
   name: string;
-  time: number;
+  time: number | null;
   color: "w" | "b";
   captured: string[];
   isMe: boolean;
@@ -237,7 +227,7 @@ function useObservedMoves(fen: string, gameId: string | null) {
   useEffect(() => {
     const prior = previous.current;
     previous.current = { fen, gameId };
-    if (prior.gameId !== gameId || fen === new Chess().fen()) {
+    if (gameId || prior.gameId !== gameId || fen === new Chess().fen()) {
       setMoves((current) => (current.length ? [] : current));
       return;
     }
@@ -265,22 +255,19 @@ function GameContent() {
   const [tab, setTab] = useState<"moves" | "chat">("moves");
   const [selectedMove, selectMove] = useState<number | null>(null);
   const moves = useRef<HTMLOListElement>(null);
-  const { instance, isPlayerWhite, online } = useAppSelector((s) => s.Chess);
-  const { isOnline, isMyTurn, resign, offerDraw, acceptDraw, declineDraw } =
+  const { instance, isPlayerWhite } = useAppSelector((s) => s.Chess);
+  const { online, isOnline, isReady, isMyTurn, gameError, resign, offerDraw, acceptDraw, declineDraw } =
     useGame();
-
-  useEffect(() => {
-    if (!gameId) dispatch(CHESS_ACTIONS.resetGame());
-  }, [dispatch, gameId]);
 
   const observedMoves = useObservedMoves(instance.fen(), gameId);
   const currentTurn = instance.turn();
-  const isCheckmate = instance.isCheckmate();
-  const isDraw = instance.isDraw();
+  const isCheckmate = !isOnline && instance.isCheckmate();
+  const isDraw = !isOnline && instance.isDraw();
   const isGameOver = isCheckmate || isDraw || !!online?.result;
 
-  const [whiteTime, setWhiteTime] = useState(600);
-  const [blackTime, setBlackTime] = useState(600);
+  const [localWhiteTime, setWhiteTime] = useState(600);
+  const [localBlackTime, setBlackTime] = useState(600);
+  const [clockNow, setClockNow] = useState(0);
   const [showResignConfirm, setShowResignConfirm] = useState(false);
   const [showGameOverModal, setShowGameOverModal] = useState(false);
 
@@ -292,7 +279,7 @@ function GameContent() {
   }, [isGameOver]);
 
   useEffect(() => {
-    if (isGameOver) return;
+    if (isGameOver || isOnline) return;
     const interval = setInterval(() => {
       if (currentTurn === "w") {
         setWhiteTime((prev) => (prev > 0 ? prev - 1 : 0));
@@ -301,7 +288,23 @@ function GameContent() {
       }
     }, 1000);
     return () => clearInterval(interval);
-  }, [currentTurn, isGameOver]);
+  }, [currentTurn, isGameOver, isOnline]);
+
+  useEffect(() => {
+    if (!isOnline || isGameOver) return;
+    const interval = setInterval(() => setClockNow(performance.now()), 200);
+    return () => clearInterval(interval);
+  }, [isOnline, isGameOver]);
+
+  const clockElapsed = online && !online.result
+    ? Math.max(0, clockNow - online.receivedAt)
+    : 0;
+  const whiteTime = online
+    ? Math.ceil(Math.max(0, online.whiteMs - (online.turn === "white" ? clockElapsed : 0)) / 1000)
+    : isOnline ? null : localWhiteTime;
+  const blackTime = online
+    ? Math.ceil(Math.max(0, online.blackMs - (online.turn === "black" ? clockElapsed : 0)) / 1000)
+    : isOnline ? null : localBlackTime;
 
   const handleReset = () => {
     dispatch(CHESS_ACTIONS.resetGame());
@@ -366,7 +369,7 @@ function GameContent() {
     return { white: capturedW, black: capturedB };
   }, [instance]);
 
-  const rawHistory = observedMoves.map((move) => move.san);
+  const rawHistory = (isOnline ? online?.moves ?? [] : observedMoves).map((move) => move.san);
   const moveHistoryList = useMemo(() => {
     const list = [];
     for (let i = 0; i < rawHistory.length; i += 2) {
@@ -383,27 +386,21 @@ function GameContent() {
   const myName = session?.user?.name ?? (myEmail.split("@")[0] || "You");
   const opponentName = online?.opponentName || "Opponent";
 
-  let gameResult = "";
+  let gameResult = online?.result || "";
   if (isCheckmate) {
-    gameResult = isOnline
-      ? isMyTurn
-        ? "checkmate"
-        : "checkmate_win"
-      : "checkmate";
+    gameResult = "checkmate";
   } else if (isDraw) {
     gameResult = "stalemate";
-  } else if (online?.result) {
-    gameResult = online.result;
   }
 
   let statusTitle = "Active";
   let statusMessage = `${currentTurn === "w" ? "White" : "Black"} to move`;
 
   if (isOnline && !isGameOver) {
-    statusMessage = isMyTurn ? "Your turn" : `${opponentName}'s turn`;
+    statusMessage = !isReady ? "Syncing game…" : isMyTurn ? "Your turn" : `${opponentName}'s turn`;
   }
 
-  if (instance.inCheck() && !isGameOver) {
+  if (isReady && instance.inCheck() && !isGameOver) {
     statusTitle = "Check!";
     statusMessage = isOnline
       ? isMyTurn
@@ -413,14 +410,13 @@ function GameContent() {
   }
 
   if (isGameOver) {
-    if (isCheckmate) {
+    if (online?.result === "checkmate" || online?.result === "checkmate_win") {
       statusTitle = "Checkmate";
-      statusMessage = isOnline
-        ? isMyTurn
-          ? "You lost"
-          : "You won!"
-        : `${currentTurn === "w" ? "Black" : "White"} wins`;
-    } else if (isDraw) {
+      statusMessage = online.result === "checkmate_win" ? "You won!" : "You lost";
+    } else if (isCheckmate) {
+      statusTitle = "Checkmate";
+      statusMessage = `${currentTurn === "w" ? "Black" : "White"} wins`;
+    } else if (isDraw || online?.result === "stalemate") {
       statusTitle = "Stalemate";
       statusMessage = "Draw";
     } else if (online?.result === "resigned") {
@@ -432,8 +428,15 @@ function GameContent() {
     } else if (online?.result === "draw") {
       statusTitle = "Draw";
       statusMessage = "Drawn by agreement";
+    } else if (online?.result === "board_draw") {
+      statusTitle = "Draw";
+      statusMessage = "The game ended in a draw.";
+    } else if (online?.result === "timeout" || online?.result === "timeout_win") {
+      statusTitle = "Time expired";
+      statusMessage = online.result === "timeout_win" ? "You won on time" : "You lost on time";
     }
   }
+  if (gameError && !isGameOver) statusMessage = gameError;
 
   const topPlayer = {
     name: isOnline ? opponentName : isPlayerWhite ? "Black" : "White",
@@ -452,7 +455,7 @@ function GameContent() {
   };
 
   const active = (player: Player) =>
-    !isGameOver && player.color === currentTurn;
+    isReady && !isGameOver && player.color === currentTurn;
   const displayedMove =
     selectedMove === null
       ? rawHistory.length - 1
@@ -549,7 +552,7 @@ function GameContent() {
                 <span>Variant</span>Standard chess
               </div>
               <div className="kv">
-                <span>Clock</span>Local display
+                <span>Clock</span>{isOnline ? "Server clock" : "Local display"}
               </div>
               <div className="kv" role="status">
                 <span>Position</span>
@@ -570,7 +573,17 @@ function GameContent() {
               >
                 <div className="fill" />
               </div>
-              <BoardSlot />
+              <div
+                className={`board-wrap live-board${isReady ? "" : " pointer-events-none"}`}
+                aria-busy={!isReady && !gameError}
+              >
+                {(!isOnline || online) && <ChessCanvas />}
+                {isOnline && !online && (
+                  <div className="absolute inset-0 grid place-items-center" role="status">
+                    {gameError ?? "Loading game…"}
+                  </div>
+                )}
+              </div>
             </div>
             <PlayerCard player={bottomPlayer} active={active(bottomPlayer)} />
           </div>
@@ -645,14 +658,14 @@ function GameContent() {
                 <>
                   <button
                     className="btn"
-                    disabled={isGameOver || online?.drawOffer !== "none"}
+                    disabled={!isReady || isGameOver || online?.drawOffer !== "none"}
                     onClick={offerDraw}
                   >
                     Offer draw
                   </button>
                   <button
                     className="btn"
-                    disabled={isGameOver}
+                    disabled={!isReady || isGameOver}
                     onClick={() => setShowResignConfirm(true)}
                   >
                     Resign
@@ -681,10 +694,10 @@ function GameContent() {
               <div className="panel pad">
                 <p>{opponentName} offers a draw</p>
                 <div className="acts">
-                  <button className="btn blue" onClick={acceptDraw}>
+                  <button className="btn blue" disabled={!isReady} onClick={acceptDraw}>
                     Accept
                   </button>
-                  <button className="btn" onClick={declineDraw}>
+                  <button className="btn" disabled={!isReady} onClick={declineDraw}>
                     Decline
                   </button>
                 </div>

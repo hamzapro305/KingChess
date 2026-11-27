@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"errors"
 	"log"
 
 	"github.com/gofiber/contrib/websocket"
@@ -8,7 +9,7 @@ import (
 	"github.com/hamzapro305/GoLangChatApp/src/services"
 )
 
-func webSocketRoute(app *fiber.App) {
+func webSocketRoute(app *fiber.App, hub *services.SocketHub) {
 	app.Use("/ws", func(c *fiber.Ctx) error {
 		if !websocket.IsWebSocketUpgrade(c) {
 			return fiber.ErrUpgradeRequired
@@ -17,9 +18,11 @@ func webSocketRoute(app *fiber.App) {
 		token := c.Query("token")
 		userID, email, err := services.VerifySocketToken(token)
 		if err != nil {
-			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-				"error": "unauthorized",
-			})
+			if errors.Is(err, services.ErrUnauthorized) {
+				return fiber.ErrUnauthorized
+			}
+			log.Printf("WebSocket authentication unavailable: %v", err)
+			return fiber.ErrServiceUnavailable
 		}
 
 		c.Locals("userID", userID)
@@ -35,19 +38,19 @@ func webSocketRoute(app *fiber.App) {
 		}
 
 		email, _ := c.Locals("userEmail").(string)
-		services.SocketHubService.AddConnection(userID, email, c)
+		c.SetReadLimit(16 * 1024)
+		if err := c.WriteMessage(websocket.TextMessage, []byte(`{"type":"connected"}`)); err != nil {
+			_ = c.Close()
+			return
+		}
+		hub.AddConnection(userID, email, c)
 		log.Println("Socket connected for user:", userID)
 
 		defer func() {
-			services.SocketHubService.RemoveConnection(userID)
+			hub.RemoveConnection(userID, c)
 			_ = c.Close()
 			log.Println("Socket disconnected for user:", userID)
 		}()
-
-		if err := c.WriteMessage(websocket.TextMessage, []byte(`{"type":"connected"}`)); err != nil {
-			log.Println("Failed to send connected message:", err)
-			return
-		}
 
 		for {
 			messageType, msg, err := c.ReadMessage()
@@ -58,7 +61,7 @@ func webSocketRoute(app *fiber.App) {
 
 			switch messageType {
 			case websocket.TextMessage:
-				services.SocketHubService.HandleIncoming(userID, msg)
+				hub.HandleIncoming(userID, msg)
 			case websocket.BinaryMessage:
 				log.Println("Binary websocket payload ignored")
 			default:

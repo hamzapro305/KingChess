@@ -1,13 +1,13 @@
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-
-const backendUrl = process.env.BACKEND_URL ?? "http://127.0.0.1:4000";
+import { backendUrl, decodeActiveSession } from "./access-token";
 
 export const authOptions: NextAuthOptions = {
     secret: process.env.NEXTAUTH_SECRET,
     session: {
         strategy: "jwt",
     },
+    jwt: { decode: decodeActiveSession },
     pages: {
         signIn: "/login",
     },

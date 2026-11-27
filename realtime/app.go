@@ -1,12 +1,13 @@
 package main
 
 import (
-	"fmt"
 	"log"
+	"os"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/hamzapro305/GoLangChatApp/src/routes"
+	"github.com/hamzapro305/GoLangChatApp/src/services"
 	"github.com/joho/godotenv"
 )
 
@@ -20,9 +21,17 @@ func main() {
 	})
 
 	app.Use(cors.New())
-	routes.SetupRoutes(app)
+	hub, err := services.NewSocketHub()
+	if err != nil {
+		log.Fatal(err)
+	}
+	routes.SetupRoutes(app, hub)
 
-	if err := app.Listen(":3001"); err != nil {
-		fmt.Printf("Error starting server: %v\n", err)
+	port := os.Getenv("REALTIME_PORT")
+	if port == "" {
+		port = "3001"
+	}
+	if err := app.Listen(":" + port); err != nil {
+		log.Fatalf("Error starting server: %v", err)
 	}
 }

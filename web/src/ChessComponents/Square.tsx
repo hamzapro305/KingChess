@@ -50,12 +50,15 @@ const Square: FC<Props> = ({ Sq }) => {
         if (selected && ChessRulesHelper.isLegalMove(selected, instance, loc)) {
             if (!isMyTurn) return;
             const from = selected;
-            instance.move({ from, to: loc });
-            const fen = instance.fen();
-            dispatch(CHESS_ACTIONS.initChess(fen));
+            const promotion = instance.get(from)?.type === "p" && /[18]$/.test(loc) ? "q" : undefined;
+            if (online) {
+                emitMoveMade(from, loc, promotion);
+            } else {
+                instance.move({ from, to: loc, promotion });
+                dispatch(CHESS_ACTIONS.initChess(instance.fen()));
+            }
             dispatch(CHESS_ACTIONS.setSelected(null));
             dispatch(ARROW_ACTIONS.clearArrows());
-            if (online) emitMoveMade(from, loc, fen);
         } else if (item && item?.color == instance.turn()) {
             if (!isMyTurn) return;
             dispatch(CHESS_ACTIONS.setSelected(loc));

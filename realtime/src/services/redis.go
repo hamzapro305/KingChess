@@ -3,19 +3,36 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 )
 
-func newSocketRedisClient() *redis.Client {
-	addr := os.Getenv("REDIS_ADDR")
+func socketRedisOptions(addr string) (*redis.Options, error) {
+	addr = strings.TrimSpace(addr)
 	if addr == "" {
 		addr = "localhost:6379"
 	}
-	return redis.NewClient(&redis.Options{Addr: addr, DB: 0})
+	if strings.Contains(addr, "://") {
+		options, err := redis.ParseURL(addr)
+		if err != nil {
+			return nil, errors.New("invalid REDIS_ADDR URL")
+		}
+		return options, nil
+	}
+	return &redis.Options{Addr: addr}, nil
+}
+
+func newSocketRedisClient() (*redis.Client, error) {
+	options, err := socketRedisOptions(os.Getenv("REDIS_ADDR"))
+	if err != nil {
+		return nil, err
+	}
+	return redis.NewClient(options), nil
 }
 
 func (h *SocketHub) publish(event SocketEvent) {

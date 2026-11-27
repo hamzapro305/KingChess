@@ -12,32 +12,33 @@ import (
 	"github.com/google/uuid"
 )
 
-func NewSocketHub() *SocketHub {
+func NewSocketHub() (*SocketHub, error) {
 	channel := os.Getenv("REDIS_SOCKET_CHANNEL")
 	if channel == "" {
 		channel = "socket:events"
 	}
 
+	client, err := newSocketRedisClient()
+	if err != nil {
+		return nil, err
+	}
 	hub := &SocketHub{
-		clients: make(map[string]*UserConnection),
+		clients: make(map[string]map[*websocket.Conn]*UserConnection),
 		channel: channel,
 		id:      uuid.NewString(),
-		redis:   newSocketRedisClient(),
+		redis:   client,
 	}
+	hub.lobby = NewLobby(hub)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
 	if err := hub.redis.Ping(ctx).Err(); err != nil {
-		log.Printf("Redis not available at %s, continuing without distributed fanout: %v\n", hub.redis.Options().Addr, err)
-		hub.redis = nil
-		return hub
+		log.Printf("Redis not available at startup at %s: %v", hub.redis.Options().Addr, err)
 	}
 
-	hub.lobby = NewLobby(hub)
-
 	go hub.consumeRedis()
-	return hub
+	return hub, nil
 }
 
 func (h *SocketHub) AddConnection(userID string, email string, conn *websocket.Conn) {
@@ -46,29 +47,37 @@ func (h *SocketHub) AddConnection(userID string, email string, conn *websocket.C
 	}
 
 	h.mu.Lock()
-	h.clients[userID] = &UserConnection{Conn: conn, Mu: &sync.Mutex{}, Email: email}
-	h.mu.Unlock()
+	defer h.mu.Unlock()
+	if h.clients[userID] == nil {
+		h.clients[userID] = make(map[*websocket.Conn]*UserConnection)
+	}
+	h.clients[userID][conn] = &UserConnection{Conn: conn, Mu: &sync.Mutex{}, Email: email}
 }
 
 func (h *SocketHub) GetUserEmail(userID string) string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	if client, ok := h.clients[userID]; ok {
+	for _, client := range h.clients[userID] {
 		return client.Email
 	}
 	return ""
 }
 
-func (h *SocketHub) RemoveConnection(userID string) {
-	if userID == "" {
+func (h *SocketHub) RemoveConnection(userID string, conn *websocket.Conn) {
+	h.mu.Lock()
+	connections := h.clients[userID]
+	if _, ok := connections[conn]; !ok {
+		h.mu.Unlock()
 		return
 	}
-
-	h.lobby.LeaveLobby(userID)
-
-	h.mu.Lock()
+	delete(connections, conn)
+	if len(connections) > 0 {
+		h.mu.Unlock()
+		return
+	}
 	delete(h.clients, userID)
 	h.mu.Unlock()
+	h.lobby.LeaveLobby(userID)
 }
 
 func parseSocketEvent(raw []byte) (SocketEvent, error) {
@@ -113,8 +122,10 @@ func (h *SocketHub) getClientsSnapshot() []*UserConnection {
 	defer h.mu.RUnlock()
 
 	clients := make([]*UserConnection, 0, len(h.clients))
-	for _, client := range h.clients {
-		clients = append(clients, client)
+	for _, connections := range h.clients {
+		for _, client := range connections {
+			clients = append(clients, client)
+		}
 	}
 	return clients
 }
@@ -129,13 +140,15 @@ func (h *SocketHub) broadcastToAll(event SocketEvent) {
 
 func (h *SocketHub) deliverToUser(userID string, event SocketEvent) {
 	h.mu.RLock()
-	client, ok := h.clients[userID]
-	h.mu.RUnlock()
-	if !ok {
-		return
+	connections := h.clients[userID]
+	clients := make([]*UserConnection, 0, len(connections))
+	for _, client := range connections {
+		clients = append(clients, client)
 	}
-
-	client.Mu.Lock()
-	defer client.Mu.Unlock()
-	h.writeSocketEvent(client.Conn, event)
+	h.mu.RUnlock()
+	for _, client := range clients {
+		client.Mu.Lock()
+		h.writeSocketEvent(client.Conn, event)
+		client.Mu.Unlock()
+	}
 }

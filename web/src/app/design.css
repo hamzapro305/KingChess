@@ -3967,7 +3967,13 @@ input.field::placeholder { color: var(--ink3); opacity: 1; }
 .random-side { display: flex; }
 .random-side .pc { width: 24px; height: 24px; }
 .random-side .pc + .pc { margin-left: -6px; }
-.live-board { width: var(--bs, 500px); aspect-ratio: 1; max-width: 100%; }
+.live-board {
+  aspect-ratio: 1;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--deep);
+}
 .live-moves { display: grid; min-height: 0; overflow: hidden; position: relative; }
 .live-side { grid-template-rows: auto minmax(0, 1fr) auto auto; min-height: 0; }
 .unavailable-eval .fill { height: 50%; }
@@ -3995,5 +4001,4 @@ input.field::placeholder { color: var(--ink3); opacity: 1; }
 .beveled-preview .pc { filter: url(#bevel3d); }
 .mtile-v .vis { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
 
-/* CSS zoom keeps native pointer offsets aligned with the live canvas. */
 .app[data-screen="game"] { transform: none; zoom: var(--s, 1); }

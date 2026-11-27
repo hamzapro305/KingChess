@@ -10,7 +10,10 @@ export function useSocket() {
 
   useEffect(() => {
     const token = session?.accessToken;
-    if (!token) return;
+    if (!token) {
+      socketClient.disconnect();
+      return;
+    }
 
     const onState = (event: SocketEvent) => {
       const state = (event.payload as { state?: string })?.state;
@@ -30,5 +33,5 @@ export function useSocket() {
     socketClient.send(event);
   }, []);
 
-  return { isConnected, sendMessage, socketClient };
+  return { isConnected: Boolean(session?.accessToken) && isConnected, sendMessage, socketClient };
 }

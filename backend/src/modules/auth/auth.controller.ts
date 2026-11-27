@@ -4,8 +4,10 @@ import {
   Get,
   HttpStatus,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dtos/login.dto';
 import { ThrowError } from '../../common/helpers/error.helper';
@@ -41,6 +43,13 @@ export class AuthController {
       throw error;
     }
     return { message: 'User registered successfully' };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('/verify')
+  verifyToken(@Req() request: Request & { user: { id: string; email: string } }) {
+    const { id, email } = request.user;
+    return { id, email };
   }
 
   @UseGuards(JwtAuthGuard)

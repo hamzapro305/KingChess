@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { useLobby, type ColorPreference } from "@/hooks/useLobby";
 import SymbolIcon from "./SymbolIcon";
 
@@ -56,6 +57,10 @@ export default function Setup({
   selectTime,
 }: TimeProps & { close: () => void }) {
   const router = useRouter();
+  useSession({
+    required: true,
+    onUnauthenticated: () => router.replace("/login?callbackUrl=%2Fplay"),
+  });
   const { status, matchData, findMatch, cancelMatch, isConnected } = useLobby();
   const [color, setColor] = useState<ColorPreference>("random");
   const [ranked, setRanked] = useState(true);
@@ -72,12 +77,7 @@ export default function Setup({
 
   useEffect(() => {
     if (status !== "matched" || !matchData) return;
-    const opponent = matchData.opponentEmail?.split("@")[0] || "Opponent";
-    const query = new URLSearchParams({
-      gameId: matchData.gameId,
-      color: matchData.color,
-      opponent,
-    });
+    const query = new URLSearchParams({ gameId: matchData.gameId });
     router.push(`/game?${query}`);
   }, [status, matchData, router]);
 

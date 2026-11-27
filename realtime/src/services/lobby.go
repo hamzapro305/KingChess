@@ -11,7 +11,7 @@ import (
 
 const lobbyKey = "lobby:unranked"
 
-// Stores "userID:colorPref" in the queue. Atomically pops or pushes.
+// Stores "userID:colorPref:name" in the queue. Atomically pops or pushes.
 var matchmakingScript = redis.NewScript(`
 local waiting = redis.call('LPOP', KEYS[1])
 if waiting then
@@ -36,12 +36,15 @@ func NewLobby(hub *SocketHub) *Lobby {
 	return &Lobby{hub: hub}
 }
 
-func parseLobbyEntry(entry string) (string, string) {
-	parts := strings.SplitN(entry, ":", 2)
-	if len(parts) == 2 {
-		return parts[0], parts[1]
+func parseLobbyEntry(entry string) (string, string, string) {
+	parts := strings.SplitN(entry, ":", 3)
+	if len(parts) == 3 {
+		return parts[0], parts[1], parts[2]
 	}
-	return entry, "random"
+	if len(parts) == 2 {
+		return parts[0], parts[1], ""
+	}
+	return entry, "random", ""
 }
 
 func (l *Lobby) JoinLobby(userID string, colorPref string) {
@@ -57,7 +60,8 @@ func (l *Lobby) JoinLobby(userID string, colorPref string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	entry := userID + ":" + colorPref
+	name, _, _ := strings.Cut(l.hub.GetUserEmail(userID), "@")
+	entry := userID + ":" + colorPref + ":" + name
 	result, err := matchmakingScript.Run(ctx, l.hub.redis, []string{lobbyKey}, userID, entry).Result()
 	if err != nil && err != redis.Nil {
 		log.Println("Lobby: matchmaking script error:", err)
@@ -81,9 +85,9 @@ func (l *Lobby) JoinLobby(userID string, colorPref string) {
 		return
 	}
 
-	opponentID, opponentPref := parseLobbyEntry(opponentEntry)
+	opponentID, opponentPref, opponentName := parseLobbyEntry(opponentEntry)
 	log.Printf("Lobby: matched %s (pref=%s) with %s (pref=%s)", userID, colorPref, opponentID, opponentPref)
-	l.createMatch(userID, colorPref, opponentID, opponentPref)
+	l.createMatch(userID, colorPref, name, opponentID, opponentPref, opponentName)
 }
 
 func (l *Lobby) LeaveLobby(userID string) {
@@ -102,7 +106,7 @@ func (l *Lobby) LeaveLobby(userID string) {
 	}
 
 	for _, entry := range entries {
-		entryID, _ := parseLobbyEntry(entry)
+		entryID, _, _ := parseLobbyEntry(entry)
 		if entryID == userID {
 			l.hub.redis.LRem(ctx, lobbyKey, 1, entry)
 			log.Printf("Lobby: user %s left the queue", userID)
@@ -113,35 +117,32 @@ func (l *Lobby) LeaveLobby(userID string) {
 	}
 }
 
-func (l *Lobby) createMatch(playerA, prefA, playerB, prefB string) {
-	game, err := CreateGameWithPrefs(l.hub.redis, playerA, prefA, playerB, prefB)
+func (l *Lobby) createMatch(playerA, prefA, nameA, playerB, prefB, nameB string) {
+	game, err := CreateGameWithPrefs(l.hub.redis, playerA, prefA, nameA, playerB, prefB, nameB)
 	if err != nil {
 		log.Println("Lobby: failed to create game:", err)
 		return
 	}
 
-	emailA := l.hub.GetUserEmail(playerA)
-	emailB := l.hub.GetUserEmail(playerB)
-
 	eventForA := SocketEvent{
-		Type: "match_found",
-		To:   playerA,
+		Type:   "match_found",
+		Source: l.hub.id,
+		To:     playerA,
 		Payload: map[string]interface{}{
-			"gameId":        game.ID,
-			"color":         game.WhiteColor(playerA),
-			"opponentId":    playerB,
-			"opponentEmail": emailB,
+			"gameId":     game.ID,
+			"color":      game.WhiteColor(playerA),
+			"opponentId": playerB,
 		},
 	}
 
 	eventForB := SocketEvent{
-		Type: "match_found",
-		To:   playerB,
+		Type:   "match_found",
+		Source: l.hub.id,
+		To:     playerB,
 		Payload: map[string]interface{}{
-			"gameId":        game.ID,
-			"color":         game.WhiteColor(playerB),
-			"opponentId":    playerA,
-			"opponentEmail": emailA,
+			"gameId":     game.ID,
+			"color":      game.WhiteColor(playerB),
+			"opponentId": playerA,
 		},
 	}
 

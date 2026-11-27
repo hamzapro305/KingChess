@@ -11,7 +11,6 @@ export type MatchData = {
   gameId: string;
   color: "white" | "black";
   opponentId: string;
-  opponentEmail?: string;
 };
 
 export function useLobby() {

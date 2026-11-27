@@ -1,10 +1,12 @@
 import { getToken } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
+import { decodeActiveSession } from "@/lib/access-token";
 
 export async function middleware(request: NextRequest) {
     const token = await getToken({
         req: request,
         secret: process.env.NEXTAUTH_SECRET,
+        decode: decodeActiveSession,
     });
 
     if (!token) {

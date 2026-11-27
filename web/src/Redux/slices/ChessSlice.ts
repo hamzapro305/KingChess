@@ -10,6 +10,14 @@ type OnlineGame = {
     opponentName: string;
     result: string | null;
     drawOffer: "none" | "sent" | "received";
+    moves: { san: string }[];
+    revision: number;
+    serverTime: number;
+    receivedAt: number;
+    turn: "white" | "black";
+    whiteMs: number;
+    blackMs: number;
+    fen: string;
 };
 
 type ChessState = {
@@ -53,18 +61,21 @@ const Slice = createSlice({
             state.selected = null;
             state.online = null;
         },
-        setOnlineGame: (state, action: PayloadAction<OnlineGame | null>) => {
-            state.online = action.payload;
-        },
-        setGameResult: (state, action: PayloadAction<string>) => {
-            if (state.online) {
-                state.online.result = action.payload;
+        syncOnlineGame: (state, action: PayloadAction<OnlineGame>) => {
+            const online = action.payload;
+            const previous = state.online;
+            if (previous?.gameId === online.gameId && (
+                online.revision < previous.revision ||
+                (online.revision === previous.revision && online.serverTime < previous.serverTime)
+            )) {
+                return;
             }
-        },
-        setDrawOffer: (state, action: PayloadAction<"none" | "sent" | "received">) => {
-            if (state.online) {
-                state.online.drawOffer = action.payload;
+            if (previous?.fen !== online.fen) {
+                state.instance = new Chess(online.fen);
+                state.selected = null;
             }
+            state.isPlayerWhite = online.myColor === "white";
+            state.online = online;
         },
     },
 });

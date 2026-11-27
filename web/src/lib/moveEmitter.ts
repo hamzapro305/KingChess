@@ -1,4 +1,4 @@
-type MoveHandler = (from: string, to: string, fen: string) => void;
+type MoveHandler = (from: string, to: string, promotion?: "q") => void;
 
 let handler: MoveHandler | null = null;
 
@@ -7,6 +7,6 @@ export function onMoveMade(cb: MoveHandler) {
   return () => { handler = null; };
 }
 
-export function emitMoveMade(from: string, to: string, fen: string) {
-  handler?.(from, to, fen);
+export function emitMoveMade(from: string, to: string, promotion?: "q") {
+  handler?.(from, to, promotion);
 }

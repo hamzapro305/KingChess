@@ -1,4 +1,5 @@
 import { useTexture } from "@react-three/drei";
+import { useThree } from "@react-three/fiber";
 import { motion } from "framer-motion-3d";
 import { PiecesImages } from "@/utils/Chess/PieceImages";
 import { useGesture } from "react-use-gesture";
@@ -24,6 +25,7 @@ const PieceImageComp: FC<PieceImageProps> = ({
     boardSize,
 }) => {
     const dispatch = useAppDispatch();
+    const canvas = useThree((state) => state.gl.domElement);
 
     const {
         instance,
@@ -75,6 +77,14 @@ const PieceImageComp: FC<PieceImageProps> = ({
         ]);
     };
 
+    const dragPosition = (dx: number, dy: number): [number, number] => {
+        const { width, height } = canvas.getBoundingClientRect();
+        return [
+            squarePosition.x - (dx * boardSize) / width,
+            squarePosition.y - (dy * boardSize) / height,
+        ];
+    };
+
     const bind: any = useGesture({
         onDragStart: ({ event }) => {
             if (event.button == 2) {
@@ -99,20 +109,7 @@ const PieceImageComp: FC<PieceImageProps> = ({
                 return;
             }
 
-            /*
-             * movement gives us the drag delta.
-             *
-             * X:
-             *     original X + mouse movement
-             *
-             * Y:
-             *     Three.js Y axis is opposite to screen Y,
-             *     therefore we subtract mouse Y movement.
-             */
-            const x = squarePosition.x - mx;
-            const y = squarePosition.y - my;
-
-            setPosition([x, y]);
+            setPosition(dragPosition(mx, my));
         },
 
         onDragEnd: ({
@@ -136,8 +133,7 @@ const PieceImageComp: FC<PieceImageProps> = ({
             /*
              * Final world position of the dragged piece.
              */
-            const x = squarePosition.x - mx;
-            const y = squarePosition.y - my;
+            const [x, y] = dragPosition(mx, my);
 
             /*
              * Find which chess square contains
@@ -186,17 +182,14 @@ const PieceImageComp: FC<PieceImageProps> = ({
                     square.loc
                 )
             ) {
-                instance.move({
-                    from: loc,
-                    to: square.loc,
-                });
-
-                const fen = instance.fen();
-                dispatch(
-                    CHESS_ACTIONS.initChess(fen)
-                );
+                const promotion = item.type === "p" && /[18]$/.test(square.loc) ? "q" : undefined;
+                if (online) {
+                    emitMoveMade(loc, square.loc, promotion);
+                } else {
+                    instance.move({ from: loc, to: square.loc, promotion });
+                    dispatch(CHESS_ACTIONS.initChess(instance.fen()));
+                }
                 dispatch(ARROW_ACTIONS.clearArrows());
-                if (online) emitMoveMade(loc, square.loc, fen);
             }
 
             /*

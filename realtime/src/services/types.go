@@ -23,7 +23,7 @@ type SocketEvent struct {
 
 type SocketHub struct {
 	mu      sync.RWMutex
-	clients map[string]*UserConnection
+	clients map[string]map[*websocket.Conn]*UserConnection
 	redis   *redis.Client
 	channel string
 	id      string
